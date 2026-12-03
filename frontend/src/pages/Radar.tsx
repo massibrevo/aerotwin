@@ -189,6 +189,8 @@ export default function Radar(p: RadarProps) {
   return (
     <section
       className={`radar-workspace ${expanded ? "radar-expanded" : ""}`}
+      data-traffic={listOpen}
+      data-inspecting={listOpen && Boolean(picked)}
       aria-label={tx("Radar workspace")}
     >
       <h1 className="sr-only">{tx("Live radar")}</h1>
@@ -423,543 +425,537 @@ export default function Radar(p: RadarProps) {
         )}
       </div>
       <AnimatePresence>
-        {listOpen && (
+        {listOpen && picked && (
           <motion.aside
+            key="inspector"
             initial={{ opacity: 0, x: -14 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -14 }}
-            transition={{ duration: 0.2 }}
-            className={`radar-traffic-panel floating-panel ${picked ? "has-selection" : ""}`}
-            aria-label={tx(
-              picked ? "Aircraft inspector" : "Traffic in coverage",
-            )}
+            transition={{ duration: 0.18 }}
+            className="radar-traffic-panel floating-panel has-selection"
+            aria-label={tx("Aircraft inspector")}
           >
-            {picked ? (
-              <>
-                <div className="flight-card-heading">
-                  <button
-                    className="text-button"
-                    onClick={() => {
-                      p.setSelected(undefined);
-                      setFollow(false);
-                    }}
-                  >
-                    <ArrowLeft size={15} />
-                    {tx("All aircraft")}
-                  </button>
-                  <button
-                    aria-label={tx("Close inspector")}
-                    onClick={() => {
-                      p.setSelected(undefined);
-                      setFollow(false);
-                    }}
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-                <div className="favourite-action">
-                  <button
-                    aria-pressed={favourites.has(
+            <div className="flight-card-heading">
+              <button
+                className="text-button"
+                onClick={() => {
+                  p.setSelected(undefined);
+                  setFollow(false);
+                }}
+              >
+                <ArrowLeft size={15} />
+                {tx("All aircraft")}
+              </button>
+              <button
+                aria-label={tx("Close inspector")}
+                onClick={() => {
+                  p.setSelected(undefined);
+                  setFollow(false);
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="favourite-action">
+              <button
+                aria-pressed={favourites.has(
+                  picked,
+                  p.mode === "recorded" ? "live" : p.mode,
+                )}
+                aria-label={tx(
+                  favourites.has(
+                    picked,
+                    p.mode === "recorded" ? "live" : p.mode,
+                  )
+                    ? "Remove aircraft from favourites"
+                    : "Save aircraft to favourites",
+                )}
+                onClick={() =>
+                  favourites.toggle(
+                    picked,
+                    p.mode === "recorded" ? "live" : p.mode,
+                  )
+                }
+              >
+                <Star
+                  size={16}
+                  fill={
+                    favourites.has(
                       picked,
                       p.mode === "recorded" ? "live" : p.mode,
-                    )}
-                    aria-label={tx(
-                      favourites.has(
-                        picked,
-                        p.mode === "recorded" ? "live" : p.mode,
-                      )
-                        ? "Remove aircraft from favourites"
-                        : "Save aircraft to favourites",
-                    )}
-                    onClick={() =>
-                      favourites.toggle(
-                        picked,
-                        p.mode === "recorded" ? "live" : p.mode,
-                      )
-                    }
-                  >
-                    <Star
-                      size={16}
-                      fill={
-                        favourites.has(
-                          picked,
-                          p.mode === "recorded" ? "live" : p.mode,
-                        )
-                          ? "currentColor"
-                          : "none"
-                      }
-                    />
-                    {tx(
-                      favourites.has(
-                        picked,
-                        p.mode === "recorded" ? "live" : p.mode,
-                      )
-                        ? "Saved aircraft"
-                        : "Save aircraft",
-                    )}
-                  </button>
-                </div>
-                {favourites.error && <p role="alert">{tx(favourites.error)}</p>}
-                <div className="flight-identity">
-                  <div>
-                    <span className="overline">
-                      {tx("AIRCRAFT OBSERVATION")}
-                    </span>
-                    <h2>
-                      {tx(picked.callsign ?? picked.icao24.toUpperCase())}
-                    </h2>
-                    <div className="flight-kind">
-                      <i
-                        style={{
-                          background: categories[aircraftKind(picked)].color,
-                        }}
-                      />
-                      {tx(categories[aircraftKind(picked)].label)}
-                    </div>
-                    <div className="flight-tags">
-                      <span>{tx(picked.icao24.toUpperCase())}</span>
-                      {picked.aircraft_type && (
-                        <span>{tx(picked.aircraft_type)}</span>
-                      )}
-                      <Badge tone={p.mode === "live" ? "cyan" : "amber"}>
-                        {tx(picked.provider)}
-                      </Badge>
-                    </div>
-                  </div>
-                  <span className="flight-icon">
-                    <Plane size={27} />
-                  </span>
-                </div>
-                <AircraftPhoto
-                  key={`photo:${p.mode}:${picked.icao24}`}
-                  aircraft={picked}
-                  live={p.mode === "live"}
+                    )
+                      ? "currentColor"
+                      : "none"
+                  }
                 />
-                <div className="flight-metrics">
-                  <div>
-                    <span>{tx("BAROMETRIC ALTITUDE")}</span>
-                    <strong>
-                      {tx(
-                        picked.ground
-                          ? "Ground"
-                          : u.number(picked.altitude_ft, "altitude"),
-                      )}
-                      <small>
-                        {tx(picked.ground ? "" : u.label("altitude"))}
-                      </small>
-                    </strong>
-                  </div>
-                  <div>
-                    <span>{tx("GROUND SPEED")}</span>
-                    <strong>
-                      {tx(u.number(picked.ground_speed_kt, "speed"))}
-                      <small>{tx(u.label("speed"))}</small>
-                    </strong>
-                  </div>
-                  <div>
-                    <span>{tx("TRACK")}</span>
-                    <strong>
-                      {tx(num(picked.track_deg))}
-                      <small>{tx("°")}</small>
-                    </strong>
-                  </div>
-                </div>
-                <div className="flight-state">
-                  <span>
-                    {(picked.vertical_rate_fpm ?? 0) > 300 ? (
-                      <ArrowUpRight size={17} />
-                    ) : (picked.vertical_rate_fpm ?? 0) < -300 ? (
-                      <ArrowDownRight size={17} />
-                    ) : (
-                      <Minus size={17} />
-                    )}
-                    {tx(" ")}
-                    {tx(
-                      picked.vertical_rate_fpm == null
-                        ? "Vertical rate unknown"
-                        : (picked.vertical_rate_fpm ?? 0) > 300
-                          ? "Climbing"
-                          : (picked.vertical_rate_fpm ?? 0) < -300
-                            ? "Descending"
-                            : "Level / low vertical rate",
-                    )}
-                  </span>
-                  <b>{tx(u.format(picked.vertical_rate_fpm, "vertical"))}</b>
-                </div>
-                <div className="flight-card-actions">
-                  <button
-                    className={follow ? "active" : ""}
-                    aria-pressed={follow}
-                    onClick={() => setFollow(!follow)}
-                  >
-                    <Crosshair size={16} />
-                    {tx(follow ? "Following" : "Follow aircraft")}
-                  </button>
-                  <button
-                    className={showTrail ? "active" : ""}
-                    aria-pressed={showTrail}
-                    onClick={() => setShowTrail(!showTrail)}
-                  >
-                    <Route size={16} />
-                    {tx("Observed trail")}
-                  </button>
-                </div>
-                <Telemetry aircraft={picked} trail={trail} />
-                <dl className="flight-details">
-                  <div>
-                    <dt>{tx("Position")}</dt>
-                    <dd>
-                      {tx(picked.lat.toFixed(4))}
-                      {tx("°, ")}
-                      {tx(picked.lon.toFixed(4))}
-                      {tx("°")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{tx("Observed / UTC")}</dt>
-                    <dd>
-                      {tx(
-                        new Date(picked.observed_at_utc)
-                          .toISOString()
-                          .slice(11, 19),
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{tx("Position age at receipt")}</dt>
-                    <dd>
-                      {tx(num(picked.data_age_seconds, 1))} {tx(" s")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{tx("Trail in this session")}</dt>
-                    <dd>
-                      {tx(trail.length)} {tx(" observation")}
-                      {tx(trail.length === 1 ? "" : "s")}
-                    </dd>
-                  </div>
-                </dl>
-                <AircraftDetails
-                  key={`details:${p.mode}:${picked.icao24}`}
-                  aircraft={picked}
-                  live={p.mode === "live"}
-                />
-                <p className="flight-disclaimer">
-                  <Info size={14} />
-                  <span>
-                    {tx(
-                      "Trails connect observations received in this session. Route references come from the callsign database.",
-                    )}
-                  </span>
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="traffic-heading">
-                  <div>
-                    <span className="overline">{tx("YOUR AIRSPACE")}</span>
-                    <h2>
-                      {tx("Air traffic ")}
-                      <span>{tx(rows.length)}</span>
-                    </h2>
-                  </div>
-                  <button
-                    className={activeFilters || filters ? "active" : ""}
-                    aria-label={tx("Aircraft filters")}
-                    aria-expanded={filters}
-                    onClick={() => setFilters(!filters)}
-                  >
-                    <SlidersHorizontal size={18} />
-                    {activeFilters > 0 && <b>{tx(activeFilters)}</b>}
-                  </button>
-                </div>
-                <div className="radar-search">
-                  <Search size={18} />
-                  <input
-                    ref={searchRef}
-                    aria-label={tx("Search aircraft")}
-                    placeholder={tx("Callsign, registration or ICAO hex…")}
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                  {search ? (
-                    <button
-                      aria-label={tx("Clear aircraft search")}
-                      onClick={() => setSearch("")}
-                    >
-                      <X size={15} />
-                    </button>
-                  ) : (
-                    <kbd>{tx("/")}</kbd>
-                  )}
-                </div>
-                <div className="traffic-tabs">
-                  <button
-                    aria-pressed={!savedOnly}
-                    onClick={() => setSavedOnly(false)}
-                  >
-                    {tx("In coverage")}
-                  </button>
-                  <button
-                    aria-pressed={savedOnly}
-                    onClick={() => setSavedOnly(true)}
-                  >
-                    {tx("Favourites (")}
-                    {tx(favourites.favourites.length)}
-                    {tx(")")}
-                  </button>
-                </div>
-                {p.focusError && (
-                  <p className="lookup-warning" role="alert">
-                    {tx(p.focusError)}
-                  </p>
+                {tx(
+                  favourites.has(
+                    picked,
+                    p.mode === "recorded" ? "live" : p.mode,
+                  )
+                    ? "Saved aircraft"
+                    : "Save aircraft",
                 )}
-                {p.mode === "live" && !savedOnly && (
-                  <LiveLookup
-                    query={search}
-                    onLocate={(a) => {
-                      resetFilters();
-                      p.locateAircraft(a);
+              </button>
+            </div>
+            {favourites.error && <p role="alert">{tx(favourites.error)}</p>}
+            <div className="flight-identity">
+              <div>
+                <span className="overline">{tx("AIRCRAFT OBSERVATION")}</span>
+                <h2>{tx(picked.callsign ?? picked.icao24.toUpperCase())}</h2>
+                <div className="flight-kind">
+                  <i
+                    style={{
+                      background: categories[aircraftKind(picked)].color,
                     }}
                   />
+                  {tx(categories[aircraftKind(picked)].label)}
+                </div>
+                <div className="flight-tags">
+                  <span>{tx(picked.icao24.toUpperCase())}</span>
+                  {picked.aircraft_type && (
+                    <span>{tx(picked.aircraft_type)}</span>
+                  )}
+                  <Badge tone={p.mode === "live" ? "cyan" : "amber"}>
+                    {tx(picked.provider)}
+                  </Badge>
+                </div>
+              </div>
+              <span className="flight-icon">
+                <Plane size={27} />
+              </span>
+            </div>
+            <AircraftPhoto
+              key={`photo:${p.mode}:${picked.icao24}`}
+              aircraft={picked}
+              live={p.mode === "live"}
+            />
+            <div className="flight-metrics">
+              <div>
+                <span>{tx("BAROMETRIC ALTITUDE")}</span>
+                <strong>
+                  {tx(
+                    picked.ground
+                      ? "Ground"
+                      : u.number(picked.altitude_ft, "altitude"),
+                  )}
+                  <small>{tx(picked.ground ? "" : u.label("altitude"))}</small>
+                </strong>
+              </div>
+              <div>
+                <span>{tx("GROUND SPEED")}</span>
+                <strong>
+                  {tx(u.number(picked.ground_speed_kt, "speed"))}
+                  <small>{tx(u.label("speed"))}</small>
+                </strong>
+              </div>
+              <div>
+                <span>{tx("TRACK")}</span>
+                <strong>
+                  {tx(num(picked.track_deg))}
+                  <small>{tx("°")}</small>
+                </strong>
+              </div>
+            </div>
+            <div className="flight-state">
+              <span>
+                {(picked.vertical_rate_fpm ?? 0) > 300 ? (
+                  <ArrowUpRight size={17} />
+                ) : (picked.vertical_rate_fpm ?? 0) < -300 ? (
+                  <ArrowDownRight size={17} />
+                ) : (
+                  <Minus size={17} />
                 )}
-                {savedOnly && (
-                  <div
-                    className="saved-aircraft"
-                    aria-label={tx("Saved aircraft")}
-                  >
-                    {!favourites.favourites.length && (
+                {tx(" ")}
+                {tx(
+                  picked.vertical_rate_fpm == null
+                    ? "Vertical rate unknown"
+                    : (picked.vertical_rate_fpm ?? 0) > 300
+                      ? "Climbing"
+                      : (picked.vertical_rate_fpm ?? 0) < -300
+                        ? "Descending"
+                        : "Level / low vertical rate",
+                )}
+              </span>
+              <b>{tx(u.format(picked.vertical_rate_fpm, "vertical"))}</b>
+            </div>
+            <div className="flight-card-actions">
+              <button
+                className={follow ? "active" : ""}
+                aria-pressed={follow}
+                onClick={() => setFollow(!follow)}
+              >
+                <Crosshair size={16} />
+                {tx(follow ? "Following" : "Follow aircraft")}
+              </button>
+              <button
+                className={showTrail ? "active" : ""}
+                aria-pressed={showTrail}
+                onClick={() => setShowTrail(!showTrail)}
+              >
+                <Route size={16} />
+                {tx("Observed trail")}
+              </button>
+            </div>
+            <Telemetry aircraft={picked} trail={trail} />
+            <dl className="flight-details">
+              <div>
+                <dt>{tx("Position")}</dt>
+                <dd>
+                  {tx(picked.lat.toFixed(4))}
+                  {tx("°, ")}
+                  {tx(picked.lon.toFixed(4))}
+                  {tx("°")}
+                </dd>
+              </div>
+              <div>
+                <dt>{tx("Observed / UTC")}</dt>
+                <dd>
+                  {tx(
+                    new Date(picked.observed_at_utc)
+                      .toISOString()
+                      .slice(11, 19),
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>{tx("Position age at receipt")}</dt>
+                <dd>
+                  {tx(num(picked.data_age_seconds, 1))} {tx(" s")}
+                </dd>
+              </div>
+              <div>
+                <dt>{tx("Trail in this session")}</dt>
+                <dd>
+                  {tx(trail.length)} {tx(" observation")}
+                  {tx(trail.length === 1 ? "" : "s")}
+                </dd>
+              </div>
+            </dl>
+            <AircraftDetails
+              key={`details:${p.mode}:${picked.icao24}`}
+              aircraft={picked}
+              live={p.mode === "live"}
+            />
+            <p className="flight-disclaimer">
+              <Info size={14} />
+              <span>
+                {tx(
+                  "Trails connect observations received in this session. Route references come from the callsign database.",
+                )}
+              </span>
+            </p>
+          </motion.aside>
+        )}
+        {listOpen && (
+          <motion.aside
+            key="traffic"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="radar-traffic-panel floating-panel traffic-dock"
+            aria-label={tx("Traffic in coverage")}
+          >
+            <div className="traffic-heading">
+              <div>
+                <span className="overline">{tx("YOUR AIRSPACE")}</span>
+                <h2>
+                  {tx("Air traffic ")}
+                  <span>{tx(rows.length)}</span>
+                </h2>
+              </div>
+              <button
+                className={activeFilters || filters ? "active" : ""}
+                aria-label={tx("Aircraft filters")}
+                aria-expanded={filters}
+                onClick={() => setFilters(!filters)}
+              >
+                <SlidersHorizontal size={18} />
+                {activeFilters > 0 && <b>{tx(activeFilters)}</b>}
+              </button>
+            </div>
+            <div className="radar-search">
+              <Search size={18} />
+              <input
+                ref={searchRef}
+                aria-label={tx("Search aircraft")}
+                placeholder={tx("Callsign, registration or ICAO hex…")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search ? (
+                <button
+                  aria-label={tx("Clear aircraft search")}
+                  onClick={() => setSearch("")}
+                >
+                  <X size={15} />
+                </button>
+              ) : (
+                <kbd>{tx("/")}</kbd>
+              )}
+            </div>
+            <div className="traffic-tabs">
+              <button
+                aria-pressed={!savedOnly}
+                onClick={() => setSavedOnly(false)}
+              >
+                {tx("In coverage")}
+              </button>
+              <button
+                aria-pressed={savedOnly}
+                onClick={() => setSavedOnly(true)}
+              >
+                {tx("Favourites (")}
+                {tx(favourites.favourites.length)}
+                {tx(")")}
+              </button>
+            </div>
+            {p.focusError && (
+              <p className="lookup-warning" role="alert">
+                {tx(p.focusError)}
+              </p>
+            )}
+            {p.mode === "live" && !savedOnly && (
+              <LiveLookup
+                query={search}
+                onLocate={(a) => {
+                  resetFilters();
+                  p.locateAircraft(a);
+                }}
+              />
+            )}
+            {savedOnly && (
+              <div className="saved-aircraft" aria-label={tx("Saved aircraft")}>
+                {!favourites.favourites.length && (
+                  <p>
+                    {tx(
+                      "Save aircraft from their observation card. Favourites stay on this browser; positions are not stored.",
+                    )}
+                  </p>
+                )}
+                {favourites.favourites
+                  .filter((f) =>
+                    `${f.label} ${f.icao24} ${f.registration ?? ""}`
+                      .toLowerCase()
+                      .includes(search.toLowerCase()),
+                  )
+                  .map((f) => {
+                    const observed =
+                      f.mode === p.mode
+                        ? p.snapshot?.aircraft.find(
+                            (a) => a.icao24.toLowerCase() === f.icao24,
+                          )
+                        : undefined;
+                    return (
+                      <div key={`${f.mode}:${f.icao24}`}>
+                        <strong>{tx(f.label)}</strong>
+                        <small>
+                          {tx(f.registration ?? f.icao24.toUpperCase())}{" "}
+                          {tx(" ·")}
+                          {tx(" ")}
+                          {tx(f.mode.toUpperCase())} {tx(" ·")}
+                          {tx(" ")}
+                          {tx(
+                            observed
+                              ? "In current snapshot"
+                              : "Not in current snapshot",
+                          )}
+                        </small>
+                        {observed ? (
+                          <button onClick={() => p.setSelected(observed)}>
+                            {tx("Inspect saved aircraft")}
+                          </button>
+                        ) : f.mode === "live" && p.mode === "live" ? (
+                          <button
+                            onClick={() => {
+                              setSavedOnly(false);
+                              setSearch(f.icao24);
+                            }}
+                          >
+                            {tx("Find live position")}
+                          </button>
+                        ) : (
+                          <span className="muted">
+                            {tx("Switch to ")}
+                            {tx(f.mode)} {tx(" to inspect this favourite.")}
+                          </span>
+                        )}
+                        <button
+                          aria-label={tx(`Remove favourite ${f.label}`)}
+                          onClick={() => favourites.remove(f)}
+                        >
+                          {tx("Remove")}
+                        </button>
+                      </div>
+                    );
+                  })}
+                {favourites.error && <p role="alert">{tx(favourites.error)}</p>}
+              </div>
+            )}
+            {filters && (
+              <div className="traffic-filters">
+                <div className="floating-heading">
+                  <h3>{tx("Filter observations")}</h3>
+                  <button onClick={resetFilters}>{tx("Reset")}</button>
+                </div>
+                {[
+                  {
+                    label: "Minimum altitude",
+                    name: "Min altitude",
+                    value: minAlt,
+                    set: setMinAlt,
+                    max: 45000,
+                    step: 1000,
+                    kind: "altitude" as const,
+                  },
+                  {
+                    label: "Maximum altitude",
+                    name: "Max altitude",
+                    value: maxAlt,
+                    set: setMaxAlt,
+                    max: 45000,
+                    step: 1000,
+                    kind: "altitude" as const,
+                  },
+                  {
+                    label: "Minimum speed",
+                    name: "Min speed",
+                    value: minSpeed,
+                    set: setMinSpeed,
+                    max: 600,
+                    step: 20,
+                    kind: "speed" as const,
+                  },
+                ].map((c) => (
+                  <label className="range-label" key={c.label}>
+                    {tx(c.name)}
+                    <strong>{tx(u.format(c.value, c.kind))}</strong>
+                    <input
+                      aria-label={tx(c.label)}
+                      aria-valuetext={u.format(c.value, c.kind)}
+                      type="range"
+                      min="0"
+                      max={c.max}
+                      step={c.step}
+                      value={c.value}
+                      onChange={(e) => c.set(+e.target.value)}
+                    />
+                  </label>
+                ))}
+                {minAlt > maxAlt && (
+                  <p className="field-error">
+                    {tx("Minimum altitude exceeds maximum.")}
+                  </p>
+                )}
+              </div>
+            )}
+            {!savedOnly && (
+              <>
+                <div className="traffic-column-head">
+                  <span>{tx("AIRCRAFT")}</span>
+                  <span>{tx("ALTITUDE / SPEED")}</span>
+                </div>
+                <div className="aircraft-scroll">
+                  {rows.slice(0, rowLimit).map((a) => (
+                    <button
+                      key={a.icao24}
+                      className="aircraft-row"
+                      aria-pressed={a.icao24 === picked?.icao24}
+                      onClick={() => p.setSelected(a)}
+                    >
+                      <span
+                        className="traffic-plane"
+                        style={{ color: categories[aircraftKind(a)].color }}
+                        title={tx(categories[aircraftKind(a)].label)}
+                      >
+                        <Plane
+                          size={19}
+                          style={{
+                            transform: `rotate(${(a.track_deg ?? 0) - 45}deg)`,
+                          }}
+                        />
+                      </span>
+                      <span>
+                        <strong>
+                          {tx(a.callsign ?? a.icao24.toUpperCase())}
+                        </strong>
+                        <small>
+                          {tx(a.aircraft_type ?? a.icao24.toUpperCase())}
+                          {tx(a.registration ? " · " + a.registration : "")}
+                        </small>
+                      </span>
+                      <span>
+                        <strong>
+                          {tx(
+                            a.ground
+                              ? "Ground"
+                              : u.number(a.altitude_ft, "altitude"),
+                          )}
+                          <small className="inline-unit">
+                            {tx(a.ground ? "" : ` ${u.label("altitude")}`)}
+                          </small>
+                        </strong>
+                        <small>
+                          {tx(u.format(a.ground_speed_kt, "speed"))}
+                          {tx(" ")}
+                          <ChevronRight size={11} />
+                        </small>
+                      </span>
+                    </button>
+                  ))}
+                  {rows.length > rowLimit && (
+                    <button
+                      className="wide"
+                      onClick={() => setRowLimit((n) => n + 200)}
+                    >
+                      {tx("Show next 200 aircraft (")}
+                      {tx(rows.length - rowLimit)}
+                      {tx(" ")}
+                      {tx("remaining)")}
+                    </button>
+                  )}
+                  {!rows.length && (
+                    <div className="traffic-empty">
+                      <Search size={24} />
+                      <h3>
+                        {tx(
+                          p.snapshot?.status === "choose_area"
+                            ? "Choose an area"
+                            : waiting
+                              ? "Loading observations…"
+                              : "No aircraft to display",
+                        )}
+                      </h3>
                       <p>
                         {tx(
-                          "Save aircraft from their observation card. Favourites stay on this browser; positions are not stored.",
+                          p.snapshot?.status === "choose_area"
+                            ? "Select a point on the world map for public live coverage."
+                            : p.snapshot?.status === "unavailable"
+                              ? "The live provider is unavailable. Choose demo explicitly to explore offline."
+                              : "Try a different search or widen your filters.",
                         )}
                       </p>
-                    )}
-                    {favourites.favourites
-                      .filter((f) =>
-                        `${f.label} ${f.icao24} ${f.registration ?? ""}`
-                          .toLowerCase()
-                          .includes(search.toLowerCase()),
-                      )
-                      .map((f) => {
-                        const observed =
-                          f.mode === p.mode
-                            ? p.snapshot?.aircraft.find(
-                                (a) => a.icao24.toLowerCase() === f.icao24,
-                              )
-                            : undefined;
-                        return (
-                          <div key={`${f.mode}:${f.icao24}`}>
-                            <strong>{tx(f.label)}</strong>
-                            <small>
-                              {tx(f.registration ?? f.icao24.toUpperCase())}{" "}
-                              {tx(" ·")}
-                              {tx(" ")}
-                              {tx(f.mode.toUpperCase())} {tx(" ·")}
-                              {tx(" ")}
-                              {tx(
-                                observed
-                                  ? "In current snapshot"
-                                  : "Not in current snapshot",
-                              )}
-                            </small>
-                            {observed ? (
-                              <button onClick={() => p.setSelected(observed)}>
-                                {tx("Inspect saved aircraft")}
-                              </button>
-                            ) : f.mode === "live" && p.mode === "live" ? (
-                              <button
-                                onClick={() => {
-                                  setSavedOnly(false);
-                                  setSearch(f.icao24);
-                                }}
-                              >
-                                {tx("Find live position")}
-                              </button>
-                            ) : (
-                              <span className="muted">
-                                {tx("Switch to ")}
-                                {tx(f.mode)} {tx(" to inspect this favourite.")}
-                              </span>
-                            )}
-                            <button
-                              aria-label={tx(`Remove favourite ${f.label}`)}
-                              onClick={() => favourites.remove(f)}
-                            >
-                              {tx("Remove")}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    {favourites.error && (
-                      <p role="alert">{tx(favourites.error)}</p>
-                    )}
-                  </div>
-                )}
-                {filters && (
-                  <div className="traffic-filters">
-                    <div className="floating-heading">
-                      <h3>{tx("Filter observations")}</h3>
-                      <button onClick={resetFilters}>{tx("Reset")}</button>
-                    </div>
-                    {[
-                      {
-                        label: "Minimum altitude",
-                        name: "Min altitude",
-                        value: minAlt,
-                        set: setMinAlt,
-                        max: 45000,
-                        step: 1000,
-                        kind: "altitude" as const,
-                      },
-                      {
-                        label: "Maximum altitude",
-                        name: "Max altitude",
-                        value: maxAlt,
-                        set: setMaxAlt,
-                        max: 45000,
-                        step: 1000,
-                        kind: "altitude" as const,
-                      },
-                      {
-                        label: "Minimum speed",
-                        name: "Min speed",
-                        value: minSpeed,
-                        set: setMinSpeed,
-                        max: 600,
-                        step: 20,
-                        kind: "speed" as const,
-                      },
-                    ].map((c) => (
-                      <label className="range-label" key={c.label}>
-                        {tx(c.name)}
-                        <strong>{tx(u.format(c.value, c.kind))}</strong>
-                        <input
-                          aria-label={tx(c.label)}
-                          aria-valuetext={u.format(c.value, c.kind)}
-                          type="range"
-                          min="0"
-                          max={c.max}
-                          step={c.step}
-                          value={c.value}
-                          onChange={(e) => c.set(+e.target.value)}
-                        />
-                      </label>
-                    ))}
-                    {minAlt > maxAlt && (
-                      <p className="field-error">
-                        {tx("Minimum altitude exceeds maximum.")}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {!savedOnly && (
-                  <>
-                    <div className="traffic-column-head">
-                      <span>{tx("AIRCRAFT")}</span>
-                      <span>{tx("ALTITUDE / SPEED")}</span>
-                    </div>
-                    <div className="aircraft-scroll">
-                      {rows.slice(0, rowLimit).map((a) => (
-                        <button
-                          key={a.icao24}
-                          className="aircraft-row"
-                          onClick={() => p.setSelected(a)}
-                        >
-                          <span
-                            className="traffic-plane"
-                            style={{ color: categories[aircraftKind(a)].color }}
-                            title={tx(categories[aircraftKind(a)].label)}
-                          >
-                            <Plane
-                              size={19}
-                              style={{
-                                transform: `rotate(${(a.track_deg ?? 0) - 45}deg)`,
-                              }}
-                            />
-                          </span>
-                          <span>
-                            <strong>
-                              {tx(a.callsign ?? a.icao24.toUpperCase())}
-                            </strong>
-                            <small>
-                              {tx(a.aircraft_type ?? a.icao24.toUpperCase())}
-                              {tx(a.registration ? " · " + a.registration : "")}
-                            </small>
-                          </span>
-                          <span>
-                            <strong>
-                              {tx(
-                                a.ground
-                                  ? "Ground"
-                                  : u.number(a.altitude_ft, "altitude"),
-                              )}
-                              <small className="inline-unit">
-                                {tx(a.ground ? "" : ` ${u.label("altitude")}`)}
-                              </small>
-                            </strong>
-                            <small>
-                              {tx(u.format(a.ground_speed_kt, "speed"))}
-                              {tx(" ")}
-                              <ChevronRight size={11} />
-                            </small>
-                          </span>
-                        </button>
-                      ))}
-                      {rows.length > rowLimit && (
-                        <button
-                          className="wide"
-                          onClick={() => setRowLimit((n) => n + 200)}
-                        >
-                          {tx("Show next 200 aircraft (")}
-                          {tx(rows.length - rowLimit)}
-                          {tx(" ")}
-                          {tx("remaining)")}
+                      {activeFilters > 0 && (
+                        <button onClick={resetFilters}>
+                          {tx("Clear filters")}
                         </button>
                       )}
-                      {!rows.length && (
-                        <div className="traffic-empty">
-                          <Search size={24} />
-                          <h3>
-                            {tx(
-                              p.snapshot?.status === "choose_area"
-                                ? "Choose an area"
-                                : waiting
-                                  ? "Loading observations…"
-                                  : "No aircraft to display",
-                            )}
-                          </h3>
-                          <p>
-                            {tx(
-                              p.snapshot?.status === "choose_area"
-                                ? "Select a point on the world map for public live coverage."
-                                : p.snapshot?.status === "unavailable"
-                                  ? "The live provider is unavailable. Choose demo explicitly to explore offline."
-                                  : "Try a different search or widen your filters.",
-                            )}
-                          </p>
-                          {activeFilters > 0 && (
-                            <button onClick={resetFilters}>
-                              {tx("Clear filters")}
-                            </button>
-                          )}
-                        </div>
-                      )}
                     </div>
-                  </>
-                )}
-                <div className="traffic-footer">
-                  <Eye size={14} />
-                  <span>
-                    {tx(
-                      p.mode === "live"
-                        ? "Observed in queried coverage"
-                        : "Clearly labelled example positions",
-                    )}
-                  </span>
+                  )}
                 </div>
               </>
             )}
+            <div className="traffic-footer">
+              <Eye size={14} />
+              <span>
+                {tx(
+                  p.mode === "live"
+                    ? "Observed in queried coverage"
+                    : "Clearly labelled example positions",
+                )}
+              </span>
+            </div>
           </motion.aside>
         )}
       </AnimatePresence>

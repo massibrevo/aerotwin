@@ -65,7 +65,7 @@
   --coast: #b5c8b6;
   --map-grid: #b2ccd74d;
   --plane: #ffb935;
-  --plane-stroke: #4d380c;
+  --plane-stroke: #222d39;
   background: var(--water);
   position: relative;
   isolation: isolate;
@@ -2284,3 +2284,78 @@
 .radar-traffic-panel .flight-identity .flight-icon { color: #a4d5ff; background: #ffffff13; }
 .radar-traffic-panel .flight-tags > span:not(.badge) { background: #ffffff10; color: #e3f2ff; border-color: #ffffff36; }
 .radar-traffic-panel .traffic-plane { background: var(--surface-soft); }
+
+/* Keep the aircraft colour and telemetry readable against both map styles. */
+.radar-workspace .traffic-dock,
+.radar-workspace .has-selection,
+.world-viewer > header {
+  --surface: #10273e;
+  --surface-soft: #1b3852;
+  --bg-subtle: #162f47;
+  --border: #355069;
+  --text: #f0f5fa;
+  --text-muted: #b7c9da;
+  --muted: var(--text-muted);
+  --accent: #ffdb37;
+  --accent-soft: #423b24;
+  color: var(--text);
+  background: var(--surface);
+  color-scheme: dark;
+}
+.radar-workspace .traffic-dock .aircraft-row[aria-pressed="true"] {
+  background: #233d51;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.radar-workspace .radar-traffic-panel .flight-identity h2,
+.radar-workspace .route-reference strong {
+  color: var(--accent);
+}
+.radar-workspace .traffic-column-head { font-size: 10px; }
+.radar-workspace .aircraft-row { font-variant-numeric: tabular-nums; }
+.world-viewer .inspect-airspace { color: var(--accent); }
+
+@media (width < 1200px) {
+  .radar-workspace[data-inspecting="true"] .traffic-dock { display: none; }
+}
+@media (min-width: 1200px) {
+  .radar-workspace {
+    --inspector-width: 0px;
+    --traffic-width: 0px;
+  }
+  .radar-workspace[data-traffic="true"] { --traffic-width: clamp(270px, 21vw, 350px); }
+  .radar-workspace[data-inspecting="true"] { --inspector-width: clamp(275px, 21vw, 340px); }
+  .radar-workspace > .radar-map {
+    left: var(--inspector-width);
+    right: var(--traffic-width);
+  }
+  .radar-workspace .radar-top-controls {
+    inset: 0 0 auto;
+    min-height: 72px;
+    padding: 8px 14px;
+    background: #10273e;
+    border-bottom: 1px solid #355069;
+    pointer-events: auto;
+  }
+  .radar-workspace .radar-traffic-panel {
+    top: 72px;
+    bottom: 31px;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .radar-workspace .has-selection { left: 0; width: var(--inspector-width); }
+  .radar-workspace .traffic-dock { right: 0; left: auto; width: var(--traffic-width); }
+  .traffic-dock .aircraft-row { padding-block: 8px; }
+  .traffic-dock .traffic-plane { width: 28px; height: 28px; }
+  .traffic-dock .aircraft-row small { margin-top: 2px; }
+  .radar-workspace :is(.radar-map-caption, .radar-overlay-options, .radar-alert, .radar-motion) {
+    left: calc(var(--inspector-width) + 12px);
+  }
+  .radar-workspace .radar-alert { right: calc(var(--traffic-width) + 65px); }
+  .radar-workspace .recording-controls { right: calc(var(--traffic-width) + 16px); }
+  .radar-workspace .radar-playback {
+    left: calc((100% + var(--inspector-width) - var(--traffic-width)) / 2);
+    max-width: calc(100% - var(--inspector-width) - var(--traffic-width) - 24px);
+  }
+  .radar-workspace .radar-motion { bottom: 123px; }
+}

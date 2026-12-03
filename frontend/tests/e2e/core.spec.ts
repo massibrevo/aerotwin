@@ -24,6 +24,22 @@ test("offline end-to-end control tower, radar, history, forecast and simulator",
     .getByRole("button", { name: "Select SYN101", exact: true })
     .click();
   await expect(page.getByLabel("Aircraft inspector")).toContainText(/a00000/i);
+  const traffic = page.getByLabel("Traffic in coverage");
+  await expect(traffic).toBeVisible();
+  await expect(
+    traffic.locator('[aria-pressed="true"].aircraft-row'),
+  ).toContainText("SYN101");
+  const mapBox = await page
+    .locator(".radar-workspace > .radar-map")
+    .boundingBox();
+  const inspectorBox = await page
+    .getByLabel("Aircraft inspector")
+    .boundingBox();
+  const trafficBox = await traffic.boundingBox();
+  expect(inspectorBox!.x + inspectorBox!.width).toBeLessThanOrEqual(
+    mapBox!.x + 1,
+  );
+  expect(mapBox!.x + mapBox!.width).toBeLessThanOrEqual(trafficBox!.x + 1);
   await page.getByRole("button", { name: "All aircraft", exact: true }).click();
   await page.getByLabel("Search aircraft").fill("SYN101");
   await expect(page.locator(".aircraft-row")).toHaveCount(1);
@@ -307,6 +323,7 @@ test("radar filters, follow, display controls and narrow layout work", async ({
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByLabel("Aircraft inspector")).toBeVisible();
+  await expect(page.getByLabel("Traffic in coverage")).toBeHidden();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

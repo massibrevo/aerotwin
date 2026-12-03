@@ -313,6 +313,11 @@ for (const offline of [false, true]) {
         "true",
       );
     const target = page.locator(offline ? ".map-svg" : ".maplibregl-canvas");
+    if (!offline) {
+      await expect.poll(async () => target.evaluate((canvas) =>
+        Math.abs((canvas as HTMLCanvasElement).width / window.devicePixelRatio - canvas.getBoundingClientRect().width),
+      )).toBeLessThan(2);
+    }
     const box = (await target.boundingBox())!;
     const next = page.waitForRequest((req) =>
       req.url().includes("/api/v1/aircraft?mode=live"),

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ScanSearch, RefreshCw } from "lucide-react";
+import { categories } from "./categories";
 import { tx, useLocale } from "../../i18n";
 
 export default function WorldViewer({
@@ -95,7 +96,7 @@ export default function WorldViewer({
       <iframe
         ref={frame}
         key={revision}
-        src="https://avioadsb.org/embed/map?lat=15&lon=0&zoom=2"
+        src={`https://avioadsb.org/embed/map?lat=15&lon=0&zoom=2&theme=dark&accent=${categories.jet.color.slice(1)}`}
         title={tx("AvioADSB world flight tracker")}
         referrerPolicy="no-referrer"
         sandbox="allow-scripts allow-same-origin"

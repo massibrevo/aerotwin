@@ -3,13 +3,13 @@ import type { Aircraft } from "../../types";
 // ADS-B emitter groups and exact, commonly encountered ICAO designators.
 // A weight category alone cannot distinguish a jet from a turboprop.
 export const categories = {
-  jet: { label: "Jet aircraft", color: "#3d9bff" },
-  heavy: { label: "Heavy aircraft", color: "#ac76fa" },
-  turboprop: { label: "Turboprop", color: "#f6ac39" },
+  jet: { label: "Jet aircraft", color: "#ffdb37" },
+  heavy: { label: "Heavy aircraft", color: "#eba916" },
+  turboprop: { label: "Turboprop", color: "#fb8645" },
   light: { label: "Light aircraft", color: "#4bc684" },
   rotor: { label: "Rotorcraft", color: "#fa7191" },
   glider: { label: "Glider", color: "#48cfde" },
-  balloon: { label: "Lighter-than-air", color: "#e5d04f" },
+  balloon: { label: "Lighter-than-air", color: "#f0b4de" },
   surface: { label: "Surface vehicle", color: "#bc9a79" },
   other: { label: "Other or unknown", color: "#a9b5c5" },
 } as const;
