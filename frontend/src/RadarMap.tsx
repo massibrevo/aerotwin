@@ -6,7 +6,12 @@ import {
 } from "./features/radar/denseFleet";
 import { useUnits } from "./units";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { geoMercator, geoPath, geoGraticule10 } from "d3-geo";
+import {
+  geoMercator,
+  geoEquirectangular,
+  geoPath,
+  geoGraticule10,
+} from "d3-geo";
 import type { FeatureCollection } from "geojson";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -41,6 +46,7 @@ type Props = {
   coverage?: boolean;
   recenter?: number;
   animateUpdates?: boolean;
+  onPickArea?: (lat: number, lon: number) => void;
 };
 function RadarMap({
   aircraft,
@@ -55,9 +61,11 @@ function RadarMap({
   coverage = true,
   recenter = 0,
   animateUpdates = false,
+  onPickArea,
 }: Props) {
   useLocale();
   const u = useUnits();
+  const worldwide = region.iata === "WORLD";
   const offlineAircraft = useMemo(() => {
     const rows = aircraft.slice(0, 500);
     const picked = aircraft.find((a) => a.icao24 === selected);
@@ -85,6 +93,7 @@ function RadarMap({
     aircraft,
     selected,
     onSelect,
+    onPickArea,
     labels,
     coverage,
     trail,
@@ -95,6 +104,7 @@ function RadarMap({
     aircraft,
     selected,
     onSelect,
+    onPickArea,
     labels,
     coverage,
     trail,
@@ -117,17 +127,22 @@ function RadarMap({
   const centerLat = clampLatitude(region.lat);
   const projection = useMemo(
     () =>
-      geoMercator()
-        .center([region.lon, centerLat])
-        .scale(
-          ((893814 * Math.cos((centerLat * Math.PI) / 180)) / radius) * zoom,
-        )
+      (worldwide
+        ? geoEquirectangular().scale((1000 / (2 * Math.PI)) * zoom)
+        : geoMercator()
+            .rotate([-region.lon, 0])
+            .center([0, centerLat])
+            .scale(
+              ((893814 * Math.cos((centerLat * Math.PI) / 180)) / radius) *
+                zoom,
+            )
+      )
         .translate([500 + pan[0], 320 + pan[1]])
         .clipExtent([
           [0, 0],
           [1000, 640],
         ]),
-    [region.lon, centerLat, radius, zoom, pan],
+    [worldwide, region.lon, centerLat, radius, zoom, pan],
   );
   const land = useMemo(() => {
     const draw = geoPath(projection);
@@ -139,7 +154,10 @@ function RadarMap({
     () =>
       visibleLabels(
         offlineAircraft.map((a) => {
-          const p = projection([a.lon, clampLatitude(a.lat)]) ?? [0, 0];
+          const p = projection([
+            a.lon,
+            worldwide ? a.lat : clampLatitude(a.lat),
+          ]) ?? [0, 0];
           return {
             id: a.icao24,
             x: p[0],
@@ -152,35 +170,43 @@ function RadarMap({
     [offlineAircraft, projection, selected],
   );
   const draw = geoPath(projection);
+  const fitCoverage = (
+    m: maplibregl.Map,
+    area: Airport,
+    distance: number,
+    duration: number,
+  ) => {
+    m.setRenderWorldCopies(area.iata !== "WORLD");
+    if (area.iata === "WORLD") {
+      m.fitBounds(
+        [
+          [-179.99, -80],
+          [179.99, 80],
+        ],
+        { padding: 8, duration },
+      );
+      return;
+    }
+    const lat = clampLatitude(area.lat);
+    const delta = distance / 60;
+    const span = delta / Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+    m.fitBounds(
+      [
+        [area.lon - span, clampLatitude(lat - delta)],
+        [area.lon + span, clampLatitude(lat + delta)],
+      ],
+      { padding: { left: 50, right: 50, top: 60, bottom: 70 }, duration },
+    );
+  };
   const reset = () => {
     setZoom(1);
     setPan([0, 0]);
     const m = map.current;
-    if (m) {
-      const delta = radius / 60;
-      m.fitBounds(
-        [
-          [
-            region.lon -
-              delta / Math.max(0.1, Math.cos((centerLat * Math.PI) / 180)),
-            clampLatitude(centerLat - delta),
-          ],
-          [
-            region.lon +
-              delta / Math.max(0.1, Math.cos((centerLat * Math.PI) / 180)),
-            clampLatitude(centerLat + delta),
-          ],
-        ],
-        {
-          padding: { left: 60, right: 60, top: 80, bottom: 80 },
-          duration: 600,
-        },
-      );
-    }
+    if (m) fitCoverage(m, region, radius, 400);
   };
   useEffect(() => {
     reset();
-  }, [region.lat, region.lon, radius, recenter]);
+  }, [worldwide, region.lat, region.lon, radius, recenter]);
   useEffect(() => {
     if (!online || !host.current) return;
     setLoaded(false);
@@ -190,9 +216,9 @@ function RadarMap({
         container: host.current,
         style: `https://tiles.openfreemap.org/styles/${night ? "dark" : "liberty"}`,
         center: [region.lon, centerLat],
-        zoom: 7,
+        zoom: worldwide ? 0 : 7,
         attributionControl: { compact: true },
-        renderWorldCopies: false,
+        renderWorldCopies: !worldwide,
       });
     } catch {
       setMapError(
@@ -264,15 +290,19 @@ function RadarMap({
         const current = live.current.aircraft.find((a) => a.icao24 === id);
         if (current) live.current.onSelect(current);
       });
-      const delta = v.radius / 60,
-        cos = Math.max(0.1, Math.cos((v.region.lat * Math.PI) / 180));
-      m.fitBounds(
-        [
-          [v.region.lon - delta / cos, clampLatitude(v.region.lat - delta)],
-          [v.region.lon + delta / cos, clampLatitude(v.region.lat + delta)],
-        ],
-        { padding: { left: 50, right: 50, top: 60, bottom: 70 }, duration: 0 },
-      );
+      m.on("click", (e) => {
+        if (live.current.region.iata !== "WORLD" || !live.current.onPickArea)
+          return;
+        if (
+          m.queryRenderedFeatures(e.point, {
+            layers: ["fleet-planes", "fleet-selected"],
+          }).length
+        )
+          return;
+        const { lat, lng } = e.lngLat.wrap();
+        live.current.onPickArea(lat, lng);
+      });
+      fitCoverage(m, v.region, v.radius, 0);
     });
     const timeout = setTimeout(() => {
       if (!m.isStyleLoaded())
@@ -411,7 +441,11 @@ function RadarMap({
       coverageRing(region.lat, region.lon, radius),
     );
     for (const id of ["coverage-line", "coverage-fill"])
-      m.setLayoutProperty(id, "visibility", coverage ? "visible" : "none");
+      m.setLayoutProperty(
+        id,
+        "visibility",
+        coverage && !worldwide ? "visible" : "none",
+      );
     const data: GeoJSON.FeatureCollection = {
       type: "FeatureCollection",
       features:
@@ -439,7 +473,10 @@ function RadarMap({
         duration: 650,
       });
     else {
-      const point = projection([a.lon, clampLatitude(a.lat)]);
+      const point = projection([
+        a.lon,
+        worldwide ? a.lat : clampLatitude(a.lat),
+      ]);
       if (point)
         setPan((old) => [old[0] + 500 - point[0], old[1] + 320 - point[1]]);
     }
@@ -462,7 +499,7 @@ function RadarMap({
         <svg
           ref={svg}
           viewBox="0 0 1000 640"
-          preserveAspectRatio="xMidYMid slice"
+          preserveAspectRatio={worldwide ? "xMidYMid meet" : "xMidYMid slice"}
           className="map-svg"
           aria-label={tx("Interactive aircraft radar")}
           onWheel={(e) =>
@@ -478,7 +515,7 @@ function RadarMap({
               pan,
               factor:
                 1 /
-                Math.max(
+                (worldwide ? Math.min : Math.max)(
                   (svg.current?.getBoundingClientRect().width ?? 1000) / 1000,
                   (svg.current?.getBoundingClientRect().height ?? 640) / 640,
                 ),
@@ -494,7 +531,30 @@ function RadarMap({
                   (e.clientY - drag.current.y) * drag.current.factor,
               ]);
           }}
-          onPointerUp={() => {
+          onPointerUp={(e) => {
+            const start = drag.current;
+            const matrix = svg.current?.getScreenCTM();
+            if (
+              worldwide &&
+              onPickArea &&
+              start &&
+              matrix &&
+              Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5
+            ) {
+              const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+                matrix.inverse(),
+              );
+              const lonLat = projection.invert?.([point.x, point.y]);
+              const projected = lonLat && projection(lonLat);
+              if (
+                lonLat &&
+                projected &&
+                Math.abs(projected[0] - point.x) < 1 &&
+                Math.abs(projected[1] - point.y) < 1 &&
+                Math.abs(lonLat[1]) <= 90
+              )
+                onPickArea(lonLat[1], lonLat[0]);
+            }
             drag.current = undefined;
           }}
           onPointerCancel={() => {
@@ -519,7 +579,7 @@ function RadarMap({
             fill="none"
           />
           {tx(land)}
-          {coverage && (
+          {coverage && !worldwide && (
             <path
               className="coverage-ring"
               d={draw(coverageRing(region.lat, region.lon, radius)) ?? ""}
@@ -536,21 +596,28 @@ function RadarMap({
               }
             />
           )}
-          {(() => {
-            const point = projection([region.lon, centerLat]);
-            return (
-              point && (
-                <g transform={`translate(${point})`} className="airport-marker">
-                  <circle r="7" />
-                  <text x="13" y="5">
-                    {tx(region.iata)}
-                  </text>
-                </g>
-              )
-            );
-          })()}
+          {!worldwide &&
+            (() => {
+              const point = projection([region.lon, centerLat]);
+              return (
+                point && (
+                  <g
+                    transform={`translate(${point})`}
+                    className="airport-marker"
+                  >
+                    <circle r="7" />
+                    <text x="13" y="5">
+                      {tx(region.iata)}
+                    </text>
+                  </g>
+                )
+              );
+            })()}
           {offlineAircraft.map((a) => {
-            const point = projection([a.lon, clampLatitude(a.lat)]);
+            const point = projection([
+              a.lon,
+              worldwide ? a.lat : clampLatitude(a.lat),
+            ]);
             if (
               !point ||
               point[0] < 0 ||

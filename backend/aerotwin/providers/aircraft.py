@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import os
 import re
 import time
 from datetime import UTC, datetime, timedelta
@@ -81,6 +82,19 @@ class AdsbLolProvider:
         key = (round(lat, 3), round(lon, 3), round(radius_nm, 1))
         return await self.fetch(key, f"lat/{lat}/lon/{lon}/dist/{radius_nm}")
 
+    async def world(self):
+        key = os.environ.get("AEROTWIN_ADSB_FEEDER_KEY", "").strip()
+        if not key:
+            return {
+                "mode": "live",
+                "status": "choose_area",
+                "source": "ADSB.lol",
+                "aircraft": [],
+                "received_at": None,
+                "attribution": "ADSB.lol · ODbL",
+            }
+        return await self.fetch(("world",), "", world_key=key)
+
     async def lookup(self, kind, query):
         patterns = {
             "hex": r"[0-9A-F]{6}",
@@ -93,7 +107,7 @@ class AdsbLolProvider:
         path = "reg" if kind == "registration" else kind
         return await self.fetch(("search", kind, query), f"{path}/{query}")
 
-    async def fetch(self, key, path):
+    async def fetch(self, key, path, *, world_key=None):
         async with self.lock:
             now = time.monotonic()
             if key in self.cache and now - self.cache[key][0] < 30:
@@ -114,7 +128,13 @@ class AdsbLolProvider:
                     transport=self.transport,
                     headers={"User-Agent": "AeroTwin/0.4 (+https://github.com/massibrevo/aerotwin)"},
                 ) as client:
-                    response = await client.get(f"https://api.adsb.lol/v2/{path}")
+                    if world_key:
+                        response = await client.get(
+                            "https://re-api.adsb.lol/?all_with_pos",
+                            headers={"x-api-key": world_key},
+                        )
+                    else:
+                        response = await client.get(f"https://api.adsb.lol/v2/{path}")
                 if response.status_code == 429:
                     try:
                         retry = min(600, max(30, float(response.headers.get("Retry-After", 60))))
@@ -125,6 +145,8 @@ class AdsbLolProvider:
                     return self.unavailable(self.last_error, retry)
                 response.raise_for_status()
                 payload = response.json()
+                if world_key and isinstance(payload, dict) and "aircraft" in payload:
+                    payload = {"ac": payload["aircraft"]}
                 if not isinstance(payload, dict) or not isinstance(payload.get("ac"), list):
                     raise ValueError("Unexpected ADSB.lol schema: missing ac array")
                 rows, rejected = parse_response(payload)
@@ -169,26 +191,33 @@ class AdsbLolProvider:
 
 
 class SyntheticProvider:
-    def snapshot(self, lat, lon, radius_nm, frame=0):
+    def snapshot(self, lat, lon, radius_nm, frame=0, *, world=False):
         # Epoch is deliberately fixed. Timestamps cannot be mistaken for current observations.
         epoch = datetime(2025, 1, 1, 12, tzinfo=UTC) + timedelta(seconds=frame * 30)
         rows = []
         for i in range(42):
             angle = i * 2.39996 + frame * 0.012
-            distance = radius_nm * (0.15 + 0.8 * ((i * 17 % 43) / 43))
-            y = max(-89.9, min(89.9, lat + math.cos(angle) * distance / 60))
-            x = (
-                (lon + math.sin(angle) * distance / (60 * max(0.05, math.cos(math.radians(lat))))) + 180
-            ) % 360 - 180
+            if world:
+                # A deterministic equal-area distribution. Each frame moves the same identities.
+                y = math.degrees(math.asin(2 * (i + 0.5) / 42 - 1))
+                east_nm = (180 + (i * 37) % 300) * frame / 120
+                longitude = math.degrees(i * 2.39996) + east_nm / (60 * math.cos(math.radians(y)))
+                x = (longitude + 180) % 360 - 180
+            else:
+                distance = radius_nm * (0.15 + 0.8 * ((i * 17 % 43) / 43))
+                y = max(-89.9, min(89.9, lat + math.cos(angle) * distance / 60))
+                x = (
+                    (lon + math.sin(angle) * distance / (60 * max(0.05, math.cos(math.radians(lat))))) + 180
+                ) % 360 - 180
             rows.append(
                 Aircraft(
-                    icao24=f"{0xA00000 + i:06x}",
-                    callsign=f"SYN{i + 101}",
+                    icao24=f"{(0xB00000 if world else 0xA00000) + i:06x}",
+                    callsign=f"SYN{i + (201 if world else 101)}",
                     lat=y,
                     lon=x,
                     ground_speed_kt=180 + (i * 37) % 300,
                     altitude_ft=2000 + (i * 1300) % 38000,
-                    track_deg=(math.degrees(angle) + 90) % 360,
+                    track_deg=90 if world else (math.degrees(angle) + 90) % 360,
                     vertical_rate_fpm=[-800, 0, 900][i % 3],
                     observed_at_utc=epoch.isoformat(),
                     received_at_utc=epoch.isoformat(),

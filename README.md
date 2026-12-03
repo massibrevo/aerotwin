@@ -4,7 +4,7 @@
 
 [Guida completa in italiano](docs/guida-italiano.md) · [Download releases](https://github.com/massibrevo/aerotwin/releases) · [Scientific methodology](docs/methodology.md)
 
-AeroTwin **0.6.0** runs a compiled React interface and Python API on **one local server**. No API keys, cloud account, hosted database, telemetry, GPU or LLM. First setup needs Internet for open-source dependencies; the offline demonstration then works without network. Live observations and optional online tiles require network access.
+AeroTwin **0.6.0** runs a compiled React interface and Python API on **one local server**. No required API keys, cloud account, hosted database, telemetry, GPU or LLM. First setup needs Internet for open-source dependencies; the offline demonstration then works without network. Live observations and optional online tiles require network access.
 
 > Research, teaching and portfolio use only. No certification for dispatch, air traffic control, navigation or safety decisions. Software tests do not validate real aviation forecasting accuracy.
 
@@ -45,6 +45,12 @@ python scripts/serve.py
 Use `python3.12`/`python3` if appropriate on macOS/Linux or `py -3.12` on Windows. Use `--source-build` to force a frontend rebuild. For development/testing, `python scripts/bootstrap.py --dev` installs test dependencies and compiles; `python scripts/dev.py` retains the separate Vite/API development servers.
 
 Optional **AEROTWIN_HOME** selects a private writable state directory outside the source. Set it consistently for bootstrap, CLI and server. Without it, state stays inside the project. Existing 0.1 BTS snapshots can be read, but legacy models must be retrained. Bootstrap upgrades the demo artifact format. [Backup/update instructions](docs/guida-italiano.md#7-backup-aggiornamenti-e-manutenzione).
+
+## Worldwide radar (source build)
+
+Open `/radar?scope=world` or select **World** in the radar region menu. Demo positions span the world at the fixed synthetic epoch. In **Live ADS-B**, click a location on the map or enter coordinates under **Custom region** to load public observations for that area (1–250 NM). **Open worldwide live map** opens the provider’s public viewer. The number of observed aircraft depends on receiver coverage, especially over oceans.
+
+For native simultaneous worldwide observations, set the optional server environment variable `AEROTWIN_ADSB_FEEDER_KEY` to an authorized ADSB.lol feeder key and restart AeroTwin on the authorized network. AeroTwin requests one positioned-aircraft snapshot, caches it for 30 seconds, and keeps the key on the server. Local recording remains regional. Historical datasets and forecasts retain their own geographic coverage. [ADSB.lol world access](https://www.adsb.lol/docs/feeders-only/re-api)
 
 ## Radar, recording, airport explorer and mathematics
 

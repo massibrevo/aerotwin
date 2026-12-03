@@ -78,6 +78,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 live = AdsbLolProvider()
+world_live = AdsbLolProvider()
 photos = AircraftPhotos()
 reference_details = AircraftDetails()
 airport_weather = AirportWeather()
@@ -168,6 +169,13 @@ async def aircraft(
     if mode == "replay":
         return RecordedReplayProvider().snapshot(frame)
     return SyntheticProvider().snapshot(lat, lon, radius_nm, frame)
+
+
+@app.get("/api/v1/aircraft/world")
+async def world_aircraft(mode: Literal["demo", "live"] = "demo", frame: int = Query(0, ge=0, le=100000)):
+    if mode == "live":
+        return await world_live.world()
+    return SyntheticProvider().snapshot(0, 0, 0, frame, world=True)
 
 
 @app.get("/api/v1/aircraft/search")

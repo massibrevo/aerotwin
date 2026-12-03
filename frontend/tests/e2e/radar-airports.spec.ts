@@ -269,3 +269,54 @@ test("airport runway/weather units and mathematical documentation are accessible
     ),
   ).toBe(true);
 });
+
+for (const offline of [false, true]) {
+  test(`world radar opens a public regional query by map click (${offline ? "offline" : "online"} map)`, async ({
+    page,
+  }) => {
+    await page.route("https://tiles.openfreemap.org/**", (route) =>
+      route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+    );
+    await page.route("**/api/v1/aircraft/world?mode=live**", (route) =>
+      route.fulfill({
+        json: { ...snap([]), status: "choose_area", received_at: null },
+      }),
+    );
+    await page.route("**/api/v1/aircraft?mode=live**", (route) =>
+      route.fulfill({ json: snap([plane(7)]) }),
+    );
+    await page.goto("/radar?scope=world");
+    await expect(page.getByLabel("Radar region")).toHaveValue("WORLD");
+    await expect(page.locator(".aircraft-row")).toHaveCount(42);
+    await page.getByRole("button", { name: "Live ADS-B", exact: true }).click();
+    await expect(
+      page.getByRole("link", { name: "Open worldwide live map ↗" }),
+    ).toBeVisible();
+    await expect(page.locator(".aircraft-row")).toHaveCount(0);
+    await page.getByLabel("Toggle traffic panel").click();
+    if (offline)
+      await page.getByRole("button", { name: "Use offline map" }).click();
+    else
+      await expect(page.locator(".online-map")).toHaveAttribute(
+        "data-map-ready",
+        "true",
+      );
+    const target = page.locator(offline ? ".map-svg" : ".maplibregl-canvas");
+    const box = (await target.boundingBox())!;
+    const next = page.waitForRequest((req) =>
+      req.url().includes("/api/v1/aircraft?mode=live"),
+    );
+    await target.click({
+      position: { x: box.width * 0.62, y: box.height * 0.55 },
+    });
+    const params = new URL((await next).url()).searchParams;
+    expect(Number(params.get("lon"))).toBeGreaterThan(10);
+    expect(Number(params.get("lat"))).toBeLessThan(0);
+    expect(params.get("radius_nm")).toBe("100");
+    await expect(page.getByLabel("Radar region")).toHaveValue("CUSTOM");
+    await page.getByLabel("Radar region").selectOption("WORLD");
+    await page.getByRole("button", { name: "Replay", exact: true }).click();
+    await expect(page.getByLabel("Radar region")).toHaveValue("BCN");
+    await expect(page.getByLabel("Radar region")).toBeDisabled();
+  });
+}

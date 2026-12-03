@@ -30,3 +30,11 @@ export const presets: Airport[] = [
     tz: "America/New_York",
   },
 ];
+
+export const worldRegion: Airport = {
+  iata: "WORLD",
+  name: "World",
+  lat: 0,
+  lon: 0,
+  tz: "UTC",
+};

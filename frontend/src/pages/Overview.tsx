@@ -2,6 +2,7 @@ import { tx, useLocale } from "../i18n";
 import { useUnits } from "../units";
 import { Link } from "react-router-dom";
 import { Activity, ArrowRight, ShieldCheck } from "lucide-react";
+import { presets } from "../presets";
 import RadarMap from "../RadarMap";
 import type { RadarProps, Summary } from "../types";
 import { Badge, State, Stat, Panel, Chart, num } from "../components/UI";
@@ -10,6 +11,8 @@ export default function Overview(
 ) {
   useLocale();
   const u = useUnits();
+  const region = p.mode === "replay" ? presets[0] : p.region;
+  const radius = p.mode === "replay" ? 100 : p.radius;
   const high =
     p.snapshot?.aircraft.filter((a) => (a.altitude_ft ?? 0) > 30000).length ??
     0;
@@ -61,19 +64,21 @@ export default function Overview(
         >
           <div className="subheading">
             <span>
-              {tx(p.region.name)} {tx(" / ")}
-              {tx(p.region.iata)}
+              {tx(region.name)} {region.iata !== "WORLD" && tx(" / ")}
+              {region.iata !== "WORLD" && tx(region.iata)}
               {tx(" ")}
-              <small>
-                {tx(u.format(p.radius, "distance"))} {tx(" RADIUS")}
-              </small>
+              {region.iata !== "WORLD" && (
+                <small>
+                  {tx(u.format(radius, "distance"))} {tx(" RADIUS")}
+                </small>
+              )}
             </span>
             <Badge tone="amber">{tx(p.snapshot?.source ?? "LOADING")}</Badge>
           </div>
           <RadarMap
             aircraft={p.snapshot?.aircraft ?? []}
-            region={p.region}
-            radius={p.radius}
+            region={region}
+            radius={radius}
             selected={p.selected?.icao24}
             onSelect={p.setSelected}
           />

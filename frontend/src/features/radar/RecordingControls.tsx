@@ -112,9 +112,17 @@ export default function RecordingControls(p: RadarProps) {
                   ))}
                 </select>
               </label>
-              <button disabled={busy || p.mode !== "live"} className="primary">
+              <button
+                disabled={
+                  busy || p.mode !== "live" || p.region.iata === "WORLD"
+                }
+                className="primary"
+              >
                 {tx("Start local LIVE recording")}
               </button>
+              {p.region.iata === "WORLD" && (
+                <small>{tx("Choose a region to record.")}</small>
+              )}
               {p.mode !== "live" && (
                 <small>{tx("Switch to Live ADS-B to record.")}</small>
               )}

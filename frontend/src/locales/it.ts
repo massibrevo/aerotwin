@@ -1,4 +1,11 @@
 export const italian: Record<string, string> = {
+  "World": "Mondo",
+  "Choose an area": "Scegli una zona",
+  "Choose a region to record.": "Seleziona una zona per registrare.",
+  "Select a point to explore its airspace": "Seleziona un punto per esplorare lo spazio aereo",
+  "Select a point on the world map for public live coverage.": "Seleziona un punto sul mappamondo per vedere il traffico in diretta nella zona.",
+  "Open worldwide live map ↗": "Apri la mappa mondiale in diretta ↗",
+
   "SYNTHETIC DEMO MODEL": "MODELLO DEMO SINTETICO",
   "BTS IMPORT MODEL": "MODELLO BTS IMPORTATO",
   "Early (<0)": "Anticipo (<0)",

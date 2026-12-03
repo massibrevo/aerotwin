@@ -75,3 +75,41 @@ async def test_details_bad_identity_bad_route_and_failure_are_safe():
     assert (await p.lookup("0200ea"))["status"] == "unavailable"
     with pytest.raises(ValueError):
         await p.lookup("../evil")
+
+
+async def test_world_feed_is_optional_cached_and_separate_from_public_requests(monkeypatch):
+    queries = []
+
+    def handler(req):
+        queries.append(req)
+        return httpx.Response(
+            200, json={"aircraft": [{"hex": "a00001", "lat": -34, "lon": 179.99, "seen_pos": 2}]}
+        )
+
+    provider = AdsbLolProvider(httpx.MockTransport(handler))
+    monkeypatch.delenv("AEROTWIN_ADSB_FEEDER_KEY", raising=False)
+    assert (await provider.world())["status"] == "choose_area"
+    assert not queries
+    monkeypatch.setenv("AEROTWIN_ADSB_FEEDER_KEY", "fixture-key")
+    snap = await provider.world()
+    assert snap["status"] == "live" and snap["aircraft"][0]["lon"] == 179.99
+    assert (await provider.world())["cached"]
+    assert len(queries) == 1
+    assert str(queries[0].url) == "https://re-api.adsb.lol/?all_with_pos"
+    assert queries[0].headers["x-api-key"] == "fixture-key"
+    denied = AdsbLolProvider(httpx.MockTransport(lambda _: httpx.Response(403)))
+    unavailable = await denied.world()
+    assert unavailable["status"] == "unavailable" and not unavailable["aircraft"]
+
+
+def test_world_demo_covers_both_hemispheres_with_reproducible_distinct_identities():
+    from aerotwin.providers.aircraft import SyntheticProvider
+
+    demo = SyntheticProvider()
+    rows = demo.snapshot(0, 0, 0, world=True)["aircraft"]
+    assert rows == demo.snapshot(0, 0, 0, world=True)["aircraft"]
+    assert len({r["icao24"] for r in rows}) == len(rows) == 42
+    assert all(r["provider"] == "SYNTHETIC" for r in rows)
+    assert min(r["lon"] for r in rows) < -170 and max(r["lon"] for r in rows) > 170
+    assert min(r["lat"] for r in rows) < -65 and max(r["lat"] for r in rows) > 65
+    assert rows[0]["lon"] != demo.snapshot(0, 0, 0, 1, world=True)["aircraft"][0]["lon"]

@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import AircraftPhoto from "../features/radar/AircraftPhoto";
 import RadarMap from "../RadarMap";
-import { presets } from "../presets";
+import { presets, worldRegion } from "../presets";
 import type { RadarProps, Mode } from "../types";
 import { Badge, num } from "../components/UI";
 import { useObservedTrail } from "../features/radar/useObservedTrail";
@@ -83,8 +83,24 @@ export default function Radar(p: RadarProps) {
   const activeFilters =
     Number(minAlt > 0) + Number(maxAlt < 45000) + Number(minSpeed > 0);
   const region = p.mode === "replay" ? presets[0] : p.region;
-  const context = `${p.mode}:${p.recordedSession?.id ?? ""}:${region.lat}:${region.lon}:${p.radius}`;
-  const trail = useObservedTrail(p.snapshot, picked?.icao24, context);
+  const radius = p.mode === "replay" ? 100 : p.radius;
+  const worldwide = region.iata === "WORLD";
+  const pickArea = (lat: number, lon: number) => {
+    p.setRegion({
+      iata: "CUSTOM",
+      name: "Custom region",
+      lat: +lat.toFixed(3),
+      lon: +lon.toFixed(3),
+      tz: "UTC",
+    });
+  };
+  const context = `${p.mode}:${region.iata}:${p.recordedSession?.id ?? ""}:${region.lat}:${region.lon}:${p.radius}`;
+  const trail = useObservedTrail(
+    p.snapshot,
+    picked?.icao24,
+    context,
+    worldwide,
+  );
   useEffect(() => {
     setFollow(false);
   }, [context]);
@@ -122,7 +138,9 @@ export default function Radar(p: RadarProps) {
           ? p.age !== null && p.age > 60
             ? "Stale observations"
             : "Live observations"
-          : "Feed unavailable"
+          : p.snapshot?.status === "choose_area"
+            ? "Choose an area"
+            : "Feed unavailable"
       : p.mode === "recorded"
         ? "Recorded ADS-B · not LIVE"
         : p.mode === "replay"
@@ -142,7 +160,7 @@ export default function Radar(p: RadarProps) {
       <RadarMap
         aircraft={rows}
         region={region}
-        radius={p.radius}
+        radius={radius}
         selected={picked?.icao24}
         onSelect={p.setSelected}
         initialOnline
@@ -151,6 +169,7 @@ export default function Radar(p: RadarProps) {
         labels={labels}
         coverage={coverage}
         recenter={recenter}
+        onPickArea={worldwide ? pickArea : undefined}
         animateUpdates={animateUpdates}
       />
       <RecordingControls {...p} />
@@ -163,13 +182,18 @@ export default function Radar(p: RadarProps) {
             <span>{tx("EXPLORE AIRSPACE")}</span>
             <select
               aria-label={tx("Radar region")}
-              value={p.region.iata}
+              value={region.iata}
               disabled={p.mode === "replay" || p.mode === "recorded"}
               onChange={(e) => {
+                if (e.target.value === "WORLD") {
+                  p.setRegion(worldRegion);
+                  return;
+                }
                 const r = presets.find((r) => r.iata === e.target.value);
                 if (r) p.setRegion(r);
               }}
             >
+              <option value="WORLD">{tx("World")}</option>
               {presets.map((r) => (
                 <option key={r.iata} value={r.iata}>
                   {tx(r.name)} {tx(" · ")}
@@ -181,15 +205,22 @@ export default function Radar(p: RadarProps) {
               )}
             </select>
           </label>
-          <span className="location-radius">
-            {tx(u.number(p.radius, "distance"))}
-            <small>{tx(u.label("distance"))}</small>
-          </span>
+          {!worldwide && (
+            <span className="location-radius">
+              {tx(u.number(radius, "distance"))}
+              <small>{tx(u.label("distance"))}</small>
+            </span>
+          )}
           <button
-            disabled={p.mode === "recorded"}
+            disabled={p.mode === "recorded" || p.mode === "replay"}
             aria-label={tx("Custom region")}
             title={tx("Custom geography")}
-            onClick={() => setCustom(!custom)}
+            onClick={() => {
+              setLat(region.lat);
+              setLon(region.lon);
+              setCustomRadius(p.radius);
+              setCustom(!custom);
+            }}
           >
             <Settings2 size={17} />
           </button>
@@ -336,15 +367,29 @@ export default function Radar(p: RadarProps) {
       </AnimatePresence>
       <div className="radar-map-caption">
         <span
-          className={`signal-dot ${p.mode === "live" ? "" : "demo-signal"}`}
+          className={`signal-dot ${p.snapshot?.status === "live" ? "" : "demo-signal"}`}
         />
         {tx(status)}
-        <span className="caption-separator" /> {tx(rows.length)} {tx(" shown")}
-        {tx(" ")}
-        <span className="muted">
-          {tx("of ")}
-          {tx(p.snapshot?.aircraft.length ?? 0)}
-        </span>
+        {worldwide && p.mode === "live" && (
+          <a
+            href="https://adsb.lol/?lat=15&lon=0&zoom=2"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {tx("Open worldwide live map ↗")}
+          </a>
+        )}
+        {p.snapshot?.status !== "choose_area" && (
+          <>
+            <span className="caption-separator" /> {tx(rows.length)}{" "}
+            {tx(" shown")}
+            {tx(" ")}
+            <span className="muted">
+              {tx("of ")}
+              {tx(p.snapshot?.aircraft.length ?? 0)}
+            </span>
+          </>
+        )}
       </div>
       <AnimatePresence>
         {listOpen && (
@@ -833,16 +878,20 @@ export default function Radar(p: RadarProps) {
                           <Search size={24} />
                           <h3>
                             {tx(
-                              waiting
-                                ? "Loading observations…"
-                                : "No aircraft to display",
+                              p.snapshot?.status === "choose_area"
+                                ? "Choose an area"
+                                : waiting
+                                  ? "Loading observations…"
+                                  : "No aircraft to display",
                             )}
                           </h3>
                           <p>
                             {tx(
-                              p.snapshot?.status === "unavailable"
-                                ? "The live provider is unavailable. Choose demo explicitly to explore offline."
-                                : "Try a different search or widen your filters.",
+                              p.snapshot?.status === "choose_area"
+                                ? "Select a point on the world map for public live coverage."
+                                : p.snapshot?.status === "unavailable"
+                                  ? "The live provider is unavailable. Choose demo explicitly to explore offline."
+                                  : "Try a different search or widen your filters.",
                             )}
                           </p>
                           {activeFilters > 0 && (
@@ -871,6 +920,9 @@ export default function Radar(p: RadarProps) {
         )}
       </AnimatePresence>
       <div className="radar-overlay-options">
+        {worldwide && (
+          <span>{tx("Select a point to explore its airspace")}</span>
+        )}
         <label>
           <input
             type="checkbox"
@@ -879,14 +931,16 @@ export default function Radar(p: RadarProps) {
           />
           {tx("Callsigns")}
         </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={coverage}
-            onChange={(e) => setCoverage(e.target.checked)}
-          />
-          {tx("Coverage")}
-        </label>
+        {!worldwide && (
+          <label>
+            <input
+              type="checkbox"
+              checked={coverage}
+              onChange={(e) => setCoverage(e.target.checked)}
+            />
+            {tx("Coverage")}
+          </label>
+        )}
       </div>
       {(p.radarError || p.snapshot?.error) && (
         <div className="radar-alert" role="alert">
@@ -1002,7 +1056,13 @@ export default function Radar(p: RadarProps) {
           </>
         ) : (
           <div className="playback-live">
-            <span className="signal-dot" />
+            <span
+              className={
+                p.snapshot?.status === "live"
+                  ? "signal-dot"
+                  : "signal-dot demo-signal"
+              }
+            />
             <span>
               {tx(
                 p.age == null

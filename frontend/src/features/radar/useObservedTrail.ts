@@ -5,6 +5,7 @@ export function useObservedTrail(
   snapshot: Snapshot | undefined,
   selected: string | undefined,
   context: string,
+  selectedOnly = false,
 ) {
   const store = useRef<{ context: string; tracks: Map<string, TrackPoint[]> }>({
     context,
@@ -15,7 +16,14 @@ export function useObservedTrail(
     if (store.current.context !== context)
       store.current = { context, tracks: new Map() };
     if (!snapshot) return;
-    for (const a of snapshot.aircraft) {
+    const observations = selectedOnly
+      ? snapshot.aircraft.filter((a) => a.icao24 === selected)
+      : snapshot.aircraft;
+    if (selectedOnly) {
+      for (const id of store.current.tracks.keys())
+        if (id !== selected) store.current.tracks.delete(id);
+    }
+    for (const a of observations) {
       let history = store.current.tracks.get(a.icao24) ?? [];
       const last = history.at(-1);
       if (last && Date.parse(a.observed_at_utc) < Date.parse(last.at))
@@ -30,7 +38,7 @@ export function useObservedTrail(
       for (const id of store.current.tracks.keys())
         if (!current.has(id)) store.current.tracks.delete(id);
     }
-  }, [snapshot, context]);
+  }, [snapshot, context, selectedOnly, selected]);
   // React runs the effect after render; derive the current point too so the selected trail never lags a refresh.
   return useMemo(() => {
     if (!selected || store.current.context !== context) return [];

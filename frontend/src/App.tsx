@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { request, useApi, post } from "./api";
 import { Badge } from "./components/UI";
-import { presets } from "./presets";
+import { presets, worldRegion } from "./presets";
 import type {
   Mode,
   Airport,
@@ -88,7 +88,12 @@ export default function App() {
   const [recordedSession, setRecordedSession] = useState<RecordedSession>();
   const [replayMs, setReplayMs] = useState(1000);
   const [mode, setMode] = useState<Mode>("demo");
-  const [region, setRegion] = useState<Airport>(presets[0]);
+  const [region, setRegion] = useState<Airport>(() =>
+    new URLSearchParams(window.location.search).get("scope") === "world"
+      ? worldRegion
+      : presets[0],
+  );
+  const world = region.iata === "WORLD" && (mode === "live" || mode === "demo");
   const [radius, setRadius] = useState(100);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [pendingFocus, setPendingFocus] = useState<string>();
@@ -114,7 +119,9 @@ export default function App() {
     const path =
       mode === "recorded" && recordedSession
         ? `/recordings/${recordedSession.id}/frames?index=${frame}`
-        : `/aircraft?mode=${mode}&lat=${region.lat}&lon=${region.lon}&radius_nm=${radius}&frame=${frame}${recording && mode === "live" ? `&recording_id=${recording.id}` : ""}`;
+        : world
+          ? `/aircraft/world?mode=${mode}&frame=${frame}`
+          : `/aircraft?mode=${mode}&lat=${region.lat}&lon=${region.lon}&radius_nm=${radius}&frame=${frame}${recording && mode === "live" ? `&recording_id=${recording.id}` : ""}`;
     request<Snapshot>(path, { signal: abort.signal })
       .then((data) => {
         if (!abort.signal.aborted)
@@ -127,7 +134,7 @@ export default function App() {
         if (e.name !== "AbortError") setRadarError(e.message);
       });
     return () => abort.abort();
-  }, [mode, region, radius, frame, reload, recording, recordedSession]);
+  }, [world, mode, region, radius, frame, reload, recording, recordedSession]);
   useEffect(() => {
     if (paused) return;
     const id = setInterval(
@@ -158,6 +165,7 @@ export default function App() {
   }, [recording]);
   const startRecording = useCallback(
     async (label: string, days: number) => {
+      if (world) throw new Error("Choose a region to record.");
       if (mode !== "live") throw new Error("Select Live ADS-B first");
       const created = await post<{ id: string }>("/recordings", {
         label,
@@ -173,17 +181,18 @@ export default function App() {
       });
       setPaused(false);
     },
-    [mode, region, radius],
+    [world, mode, region, radius],
   );
   useEffect(() => {
     if (
       recording &&
       (mode !== "live" ||
+        world ||
         recording.queryKey !== `${region.lat}:${region.lon}:${radius}`)
     ) {
       void stopRecording().catch(() => {});
     }
-  }, [mode, region.lat, region.lon, radius, recording, stopRecording]);
+  }, [world, mode, region.lat, region.lon, radius, recording, stopRecording]);
   useEffect(() => {
     if (recording && snapshot?.recording_state?.status === "stopped") {
       setRecording(undefined);
@@ -368,9 +377,11 @@ export default function App() {
                         ? recording
                           ? "LIVE · REC"
                           : "LIVE"
-                        : snapshot || radarError
-                          ? "LIVE UNAVAILABLE"
-                          : "CONNECTING",
+                        : snapshot?.status === "choose_area"
+                          ? "Choose an area"
+                          : snapshot || radarError
+                            ? "LIVE UNAVAILABLE"
+                            : "CONNECTING",
               )}
             </Badge>
             <div className="avatar">{tx("AT")}</div>
