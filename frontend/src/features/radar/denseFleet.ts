@@ -1,4 +1,5 @@
 import type { Aircraft } from "../../types";
+import { aircraftKind, categories } from "./categories";
 import { PLANE_PATH, clampLatitude } from "./geometry";
 import type { Map as MapLibreMap } from "maplibre-gl";
 export function fleetFeatures(aircraft: Aircraft[], selected?: string) {
@@ -15,30 +16,43 @@ export function fleetFeatures(aircraft: Aircraft[], selected?: string) {
         id: a.icao24,
         label: a.callsign ?? a.icao24.toUpperCase(),
         heading: a.track_deg ?? 0,
+        sprite: "fleet-" + aircraftKind(a),
         selected: a.icao24 === selected,
       },
     })),
   };
 }
 export function addFleetLayers(map: MapLibreMap) {
-  for (const [name, fill] of [
-    ["fleet-plane", "#f5bc3b"],
-    ["fleet-picked", "#2089c8"],
-  ]) {
+  for (const [kind, { color }] of Object.entries(categories)) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 72;
     const context = canvas.getContext("2d")!;
     context.translate(36, 36);
     context.scale(1.7, 1.7);
     const path = new Path2D(PLANE_PATH);
-    context.fillStyle = fill;
+    context.fillStyle = color;
     context.fill(path);
-    context.strokeStyle = name === "fleet-picked" ? "#ffffff" : "#704b0b";
+    context.strokeStyle = "#26354a";
     context.lineWidth = 1.1;
     context.stroke(path);
-    map.addImage(name, context.getImageData(0, 0, 72, 72), { pixelRatio: 2 });
+    map.addImage("fleet-" + kind, context.getImageData(0, 0, 72, 72), {
+      pixelRatio: 2,
+    });
   }
   map.addSource("fleet", { type: "geojson", data: fleetFeatures([]) });
+  map.addLayer({
+    id: "fleet-selection-ring",
+    type: "circle",
+    source: "fleet",
+    filter: ["==", ["get", "selected"], true],
+    paint: {
+      "circle-radius": 20,
+      "circle-color": "#f8fbff",
+      "circle-opacity": 0.35,
+      "circle-stroke-width": 2,
+      "circle-stroke-color": "#2872b3",
+    },
+  });
   for (const picked of [false, true])
     map.addLayer({
       id: picked ? "fleet-selected" : "fleet-planes",
@@ -46,7 +60,7 @@ export function addFleetLayers(map: MapLibreMap) {
       source: "fleet",
       filter: ["==", ["get", "selected"], picked],
       layout: {
-        "icon-image": picked ? "fleet-picked" : "fleet-plane",
+        "icon-image": ["get", "sprite"],
         "icon-rotate": ["get", "heading"],
         "icon-rotation-alignment": "map",
         "icon-allow-overlap": true,

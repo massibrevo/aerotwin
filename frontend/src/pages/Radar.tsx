@@ -4,7 +4,7 @@ import { useFavourites } from "../features/radar/favourites";
 import LiveLookup from "../features/radar/LiveLookup";
 import AircraftDetails from "../features/radar/AircraftDetails";
 import { useUnits } from "../units";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Plane,
@@ -30,11 +30,13 @@ import {
   Radio,
   Star,
 } from "lucide-react";
+import Telemetry from "../features/radar/Telemetry";
+import { categories, aircraftKind } from "../features/radar/categories";
 import WorldViewer from "../features/radar/WorldViewer";
 import AircraftPhoto from "../features/radar/AircraftPhoto";
 import RadarMap from "../RadarMap";
 import { presets, worldRegion } from "../presets";
-import type { RadarProps, Mode } from "../types";
+import type { Aircraft, RadarProps, Mode } from "../types";
 import { Badge, num } from "../components/UI";
 import { useObservedTrail } from "../features/radar/useObservedTrail";
 
@@ -90,15 +92,26 @@ export default function Radar(p: RadarProps) {
   useEffect(() => {
     setWorldView(undefined);
   }, [worldwide, p.mode]);
-  const pickArea = (lat: number, lon: number) => {
-    p.setRegion({
-      iata: "CUSTOM",
-      name: "Custom region",
-      lat: +lat.toFixed(3),
-      lon: +lon.toFixed(3),
-      tz: "UTC",
-    });
-  };
+  const { setRegion, setSelected } = p;
+  const inspectAircraft = useCallback(
+    (aircraft: Aircraft) => {
+      setSelected(aircraft);
+      setListOpen(true);
+    },
+    [setSelected],
+  );
+  const pickArea = useCallback(
+    (lat: number, lon: number) => {
+      setRegion({
+        iata: "CUSTOM",
+        name: "Custom region",
+        lat: +lat.toFixed(3),
+        lon: +lon.toFixed(3),
+        tz: "UTC",
+      });
+    },
+    [setRegion],
+  );
   const context = `${p.mode}:${region.iata}:${p.recordedSession?.id ?? ""}:${region.lat}:${region.lon}:${p.radius}`;
   const trail = useObservedTrail(
     p.snapshot,
@@ -162,7 +175,16 @@ export default function Radar(p: RadarProps) {
     (worldView === "widget" ||
       (worldView === undefined && p.snapshot?.status === "choose_area"))
   ) {
-    return <WorldViewer onBack={() => setWorldView("native")} />;
+    return (
+      <WorldViewer
+        onBack={() => setWorldView("native")}
+        onInspect={(lat, lon, radius) => {
+          pickArea(lat, lon);
+          p.setRadius(radius);
+          setListOpen(true);
+        }}
+      />
+    );
   }
   return (
     <section
@@ -175,7 +197,7 @@ export default function Radar(p: RadarProps) {
         region={region}
         radius={radius}
         selected={picked?.icao24}
-        onSelect={p.setSelected}
+        onSelect={inspectAircraft}
         initialOnline
         follow={follow}
         trail={showTrail ? trail : []}
@@ -486,6 +508,14 @@ export default function Radar(p: RadarProps) {
                     <h2>
                       {tx(picked.callsign ?? picked.icao24.toUpperCase())}
                     </h2>
+                    <div className="flight-kind">
+                      <i
+                        style={{
+                          background: categories[aircraftKind(picked)].color,
+                        }}
+                      />
+                      {tx(categories[aircraftKind(picked)].label)}
+                    </div>
                     <div className="flight-tags">
                       <span>{tx(picked.icao24.toUpperCase())}</span>
                       {picked.aircraft_type && (
@@ -507,7 +537,7 @@ export default function Radar(p: RadarProps) {
                 />
                 <div className="flight-metrics">
                   <div>
-                    <span>{tx("ALTITUDE")}</span>
+                    <span>{tx("BAROMETRIC ALTITUDE")}</span>
                     <strong>
                       {tx(
                         picked.ground
@@ -574,6 +604,7 @@ export default function Radar(p: RadarProps) {
                     {tx("Observed trail")}
                   </button>
                 </div>
+                <Telemetry aircraft={picked} trail={trail} />
                 <dl className="flight-details">
                   <div>
                     <dt>{tx("Position")}</dt>
@@ -617,7 +648,7 @@ export default function Radar(p: RadarProps) {
                   <Info size={14} />
                   <span>
                     {tx(
-                      "Positions only. No verified origin, destination or schedule. Trails connect this session’s observations.",
+                      "Trails connect observations received in this session. Route references come from the callsign database.",
                     )}
                   </span>
                 </p>
@@ -835,7 +866,11 @@ export default function Radar(p: RadarProps) {
                           className="aircraft-row"
                           onClick={() => p.setSelected(a)}
                         >
-                          <span className="traffic-plane">
+                          <span
+                            className="traffic-plane"
+                            style={{ color: categories[aircraftKind(a)].color }}
+                            title={tx(categories[aircraftKind(a)].label)}
+                          >
                             <Plane
                               size={19}
                               style={{

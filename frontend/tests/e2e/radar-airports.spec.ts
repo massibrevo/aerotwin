@@ -326,8 +326,66 @@ for (const offline of [false, true]) {
     expect(params.get("radius_nm")).toBe("100");
     await expect(page.getByLabel("Radar region")).toHaveValue("CUSTOM");
     await page.getByLabel("Radar region").selectOption("WORLD");
+    await expect(viewer).toBeVisible();
+    await page.getByRole("button", { name: "Back to AeroTwin radar" }).click();
     await page.getByRole("button", { name: "Replay", exact: true }).click();
     await expect(page.getByLabel("Radar region")).toHaveValue("BCN");
     await expect(page.getByLabel("Radar region")).toBeDisabled();
   });
 }
+
+test("world map centre opens native coloured traffic and live telemetry in metric units", async ({
+  page,
+}) => {
+  await page.route("https://tiles.openfreemap.org/**", (r) =>
+    r.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  );
+  await page.route("https://avioadsb.org/embed/map?**", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: `<button onclick="parent.postMessage({source:'avioadsb-widget',type:'view',lat:35.5,lon:139.8,zoom:8},'*')">Move map</button>`,
+    }),
+  );
+  await page.route("**/api/v1/aircraft/world?mode=live**", (r) =>
+    r.fulfill({
+      json: { ...snap([]), status: "choose_area", received_at: null },
+    }),
+  );
+  await page.route("**/api/v1/aircraft?mode=live**", (r) =>
+    r.fulfill({
+      json: snap([
+        {
+          ...plane(7),
+          lat: 35.5,
+          lon: 139.8,
+          aircraft_type: "R44",
+          emitter_category: "A7",
+          true_airspeed_kt: 100,
+          squawk: "0041",
+        },
+      ]),
+    }),
+  );
+  await page.goto("/radar?scope=world&mode=live");
+  await page
+    .frameLocator(".world-viewer iframe")
+    .getByRole("button")
+    .press("Enter");
+  const next = page.waitForRequest((req) =>
+    req.url().includes("/api/v1/aircraft?mode=live"),
+  );
+  await page.getByRole("button", { name: "Inspect this airspace" }).click();
+  expect(new URL((await next).url()).searchParams.get("lat")).toBe("35.5");
+  await page
+    .getByRole("button", { name: "Use offline map", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Aircraft colour key" }).click();
+  await expect(page.locator(".category-legend")).toContainText("Rotorcraft");
+  await page.locator(".aircraft-row").click();
+  await expect(page.locator(".flight-kind")).toContainText("Rotorcraft");
+  const telemetry = page.getByLabel("Aircraft telemetry");
+  await expect(telemetry).toContainText("0041");
+  await expect(telemetry).toContainText("100 kt");
+  await page.getByRole("switch", { name: "Metric units", exact: true }).click();
+  await expect(telemetry).toContainText("185 km/h");
+});

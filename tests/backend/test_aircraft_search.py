@@ -113,3 +113,36 @@ def test_world_demo_covers_both_hemispheres_with_reproducible_distinct_identitie
     assert min(r["lon"] for r in rows) < -170 and max(r["lon"] for r in rows) > 170
     assert min(r["lat"] for r in rows) < -65 and max(r["lat"] for r in rows) > 65
     assert rows[0]["lon"] != demo.snapshot(0, 0, 0, 1, world=True)["aircraft"][0]["lon"]
+
+
+def test_extra_telemetry_preserves_valid_zero_and_omits_malformed_optional_values():
+    from aerotwin.providers.aircraft import parse_response
+
+    rows, rejected = parse_response(
+        {
+            "ac": [
+                {
+                    "hex": "a00001",
+                    "lat": 35,
+                    "lon": 12,
+                    "seen_pos": 1,
+                    "category": "A7",
+                    "squawk": "0023",
+                    "ias": 0,
+                    "tas": "bad",
+                    "true_heading": 0,
+                    "geom_rate": float("inf"),
+                    "nav_altitude_mcp": True,
+                }
+            ]
+        }
+    )
+    assert rejected == 0
+    a = rows[0]
+    assert (a["emitter_category"], a["squawk"], a["indicated_airspeed_kt"], a["true_heading_deg"]) == (
+        "A7",
+        "0023",
+        0,
+        0,
+    )
+    assert a["geometric_rate_fpm"] is a["true_airspeed_kt"] is a["selected_altitude_ft"] is None

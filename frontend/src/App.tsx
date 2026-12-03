@@ -90,7 +90,6 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(() => {
     const params = new URLSearchParams(window.location.search);
     return window.location.pathname === "/radar" &&
-      params.get("scope") === "world" &&
       params.get("mode") === "live"
       ? "live"
       : "demo";

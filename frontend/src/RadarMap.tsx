@@ -4,6 +4,7 @@ import {
   fleetFeatures,
   wrappedLongitudeDelta,
 } from "./features/radar/denseFleet";
+import { aircraftKind, categories } from "./features/radar/categories";
 import { useUnits } from "./units";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -17,6 +18,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
   Layers,
+  Palette,
   Minus,
   Plus,
   RotateCcw,
@@ -77,6 +79,7 @@ function RadarMap({
   const [pan, setPan] = useState([0, 0]);
   const [online, setOnline] = useState(initialOnline);
   const [night, setNight] = useState(false);
+  const [legend, setLegend] = useState(false);
   const [menu, setMenu] = useState(false);
   const [mapError, setMapError] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -382,6 +385,8 @@ function RadarMap({
       )
         animations.push({ item, from, to: a });
       else item.marker.setLngLat([a.lon, clampLatitude(a.lat)]);
+      const category = categories[aircraftKind(a)];
+      item.button.style.setProperty("--plane", category.color);
       item.button.classList.toggle("is-selected", a.icao24 === selected);
       item.button.classList.toggle("show-label", labels);
       item.button.classList.toggle("unknown-track", a.track_deg == null);
@@ -390,7 +395,7 @@ function RadarMap({
         tx(`Select ${a.callsign ?? a.icao24}`),
       );
       item.button.setAttribute("aria-pressed", String(a.icao24 === selected));
-      item.button.title = `${a.callsign ?? a.icao24} · ${a.altitude_ft == null ? tx("Unknown altitude") : u.format(a.altitude_ft, "altitude")} · ${u.format(a.ground_speed_kt, "speed")}`;
+      item.button.title = `${a.callsign ?? a.icao24} · ${tx(category.label)} · ${a.altitude_ft == null ? tx("Unknown altitude") : u.format(a.altitude_ft, "altitude")} · ${u.format(a.ground_speed_kt, "speed")}`;
       const label = item.button.querySelector(".aircraft-label")!;
       label.textContent = a.callsign ?? a.icao24.toUpperCase();
       (
@@ -656,6 +661,7 @@ function RadarMap({
                 )}
                 <path
                   className="plane-path"
+                  style={{ fill: categories[aircraftKind(a)].color }}
                   transform={`rotate(${a.track_deg ?? 0})`}
                   d={PLANE_PATH}
                 />
@@ -666,7 +672,8 @@ function RadarMap({
                   </text>
                 )}
                 <title>
-                  {tx(a.callsign)} {tx(" ·")}
+                  {tx(a.callsign)} {tx(" ·")}{" "}
+                  {tx(categories[aircraftKind(a)].label)} {tx(" ·")}
                   {tx(" ")}
                   {tx(
                     a.ground ? "Ground" : u.format(a.altitude_ft, "altitude"),
@@ -747,7 +754,31 @@ function RadarMap({
           </div>
         )}
       </div>
-      <div className="map-zoom">
+      <div
+        className="map-zoom"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setLegend(false);
+        }}
+      >
+        <button
+          aria-label={tx("Aircraft colour key")}
+          title={tx("Aircraft colour key")}
+          aria-expanded={legend}
+          onClick={() => setLegend(!legend)}
+        >
+          <Palette size={18} />
+        </button>
+        {legend && (
+          <div className="category-legend">
+            <strong>{tx("Aircraft colour key")}</strong>
+            {Object.values(categories).map((c) => (
+              <span key={c.label}>
+                <i style={{ backgroundColor: c.color }} />
+                {tx(c.label)}
+              </span>
+            ))}
+          </div>
+        )}
         <button
           aria-label={tx("Zoom in")}
           title={tx("Zoom in")}

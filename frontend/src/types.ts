@@ -8,6 +8,18 @@ export interface Airport {
   tz: string;
 }
 export interface Aircraft {
+  emitter_category?: string | null;
+  description?: string | null;
+  geometric_altitude_ft?: number | null;
+  indicated_airspeed_kt?: number | null;
+  true_airspeed_kt?: number | null;
+  mach?: number | null;
+  magnetic_heading_deg?: number | null;
+  true_heading_deg?: number | null;
+  geometric_rate_fpm?: number | null;
+  selected_altitude_ft?: number | null;
+  altimeter_hpa?: number | null;
+  squawk?: string | null;
   registration?: string | null;
   aircraft_type?: string | null;
   icao24: string;

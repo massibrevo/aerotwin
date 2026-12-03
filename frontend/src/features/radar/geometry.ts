@@ -1,5 +1,10 @@
 import type { Aircraft } from "../../types";
-export type TrackPoint = { lat: number; lon: number; at: string };
+export type TrackPoint = {
+  lat: number;
+  lon: number;
+  at: string;
+  altitudeFt?: number | null;
+};
 export const PLANE_PATH =
   "M0-16 3-5 15 3 15 6 3 2 3 10 7 14 7 16 0 13 -7 16 -7 14 -3 10 -3 2 -15 6 -15 3 -3-5Z";
 export const clampLatitude = (lat: number) => Math.max(-85, Math.min(85, lat));

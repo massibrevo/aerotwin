@@ -19,6 +19,18 @@ class Aircraft(BaseModel):
     callsign: str | None = None
     registration: str | None = None
     aircraft_type: str | None = None
+    emitter_category: str | None = None
+    description: str | None = None
+    geometric_altitude_ft: float | None = None
+    indicated_airspeed_kt: float | None = None
+    true_airspeed_kt: float | None = None
+    mach: float | None = None
+    magnetic_heading_deg: float | None = None
+    true_heading_deg: float | None = None
+    geometric_rate_fpm: float | None = None
+    selected_altitude_ft: float | None = None
+    altimeter_hpa: float | None = None
+    squawk: str | None = None
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
     ground_speed_kt: float | None = Field(default=None, ge=0, le=1500, allow_inf_nan=False)
@@ -36,6 +48,12 @@ class AircraftProvider(Protocol):
     async def snapshot(self, lat: float, lon: float, radius_nm: float) -> dict: ...
 
 
+def optional_number(value, low, high):
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high:
+        return value
+    return None
+
+
 def parse_response(payload, received=None):
     now = received or datetime.now(UTC)
     rows, rejected = [], 0
@@ -50,6 +68,22 @@ def parse_response(payload, received=None):
                 callsign=(r.get("flight") or "").strip() or None,
                 registration=r.get("r") if isinstance(r.get("r"), str) else None,
                 aircraft_type=r.get("t") if isinstance(r.get("t"), str) else None,
+                emitter_category=r.get("category")
+                if re.fullmatch(r"[A-D][0-7]", str(r.get("category")))
+                else None,
+                description=r["desc"][:100].strip() if isinstance(r.get("desc"), str) else None,
+                geometric_altitude_ft=optional_number(r.get("alt_geom"), -2000, 100000),
+                indicated_airspeed_kt=optional_number(r.get("ias"), 0, 1500),
+                true_airspeed_kt=optional_number(r.get("tas"), 0, 1500),
+                mach=optional_number(r.get("mach"), 0, 5),
+                magnetic_heading_deg=optional_number(r.get("mag_heading"), 0, 360),
+                true_heading_deg=optional_number(r.get("true_heading"), 0, 360),
+                geometric_rate_fpm=optional_number(r.get("geom_rate"), -30000, 30000),
+                selected_altitude_ft=optional_number(r.get("nav_altitude_mcp"), -2000, 100000),
+                altimeter_hpa=optional_number(r.get("nav_qnh"), 800, 1100),
+                squawk=r["squawk"]
+                if isinstance(r.get("squawk"), str) and re.fullmatch(r"[0-7]{4}", r["squawk"])
+                else None,
                 lat=r["lat"],
                 lon=r["lon"],
                 ground_speed_kt=r.get("gs"),
@@ -197,10 +231,19 @@ class SyntheticProvider:
         rows = []
         for i in range(42):
             angle = i * 2.39996 + frame * 0.012
+            type_code, emitter, speed_limit, altitude_limit = (
+                ("A320", "A3", 480, 39000),
+                ("B738", "A3", 480, 39000),
+                ("B77W", "A5", 480, 39000),
+                ("AT76", "A2", 275, 24000),
+                ("C172", "A1", 125, 10000),
+                ("R44", "A7", 110, 6500),
+            )[i % 6]
+            speed = min(speed_limit, 180 + (i * 37) % 300)
             if world:
                 # A deterministic equal-area distribution. Each frame moves the same identities.
                 y = math.degrees(math.asin(2 * (i + 0.5) / 42 - 1))
-                east_nm = (180 + (i * 37) % 300) * frame / 120
+                east_nm = speed * frame / 120
                 longitude = math.degrees(i * 2.39996) + east_nm / (60 * math.cos(math.radians(y)))
                 x = (longitude + 180) % 360 - 180
             else:
@@ -213,10 +256,12 @@ class SyntheticProvider:
                 Aircraft(
                     icao24=f"{(0xB00000 if world else 0xA00000) + i:06x}",
                     callsign=f"SYN{i + (201 if world else 101)}",
+                    aircraft_type=type_code,
+                    emitter_category=emitter,
                     lat=y,
                     lon=x,
-                    ground_speed_kt=180 + (i * 37) % 300,
-                    altitude_ft=2000 + (i * 1300) % 38000,
+                    ground_speed_kt=speed,
+                    altitude_ft=min(altitude_limit, 2000 + (i * 1300) % 38000),
                     track_deg=90 if world else (math.degrees(angle) + 90) % 360,
                     vertical_rate_fpm=[-800, 0, 900][i % 3],
                     observed_at_utc=epoch.isoformat(),

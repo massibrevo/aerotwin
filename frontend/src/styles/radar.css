@@ -167,11 +167,11 @@
   filter: drop-shadow(0 1px 2px #273a4350);
 }
 .svg-aircraft:hover .plane-path {
-  fill: #fff2a5;
+  fill: var(--plane);
   stroke: #845509;
 }
 .svg-aircraft.is-selected .plane-path {
-  fill: #087fbc;
+  fill: var(--plane);
   stroke: #fff;
   stroke-width: 1.3;
 }
@@ -245,12 +245,12 @@
     0 0 0 10px #1688c152 !important;
 }
 .map-aircraft.is-selected path {
-  fill: #087fbc;
+  fill: var(--plane);
   stroke: #fff;
   stroke-width: 1.4;
 }
 .map-aircraft:hover path {
-  fill: #fff1af;
+  fill: var(--plane);
 }
 .aircraft-label {
   position: absolute;
@@ -383,7 +383,7 @@
   border-radius: 12px;
   box-shadow: 0 4px 18px #17324a18;
   gap: 0;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   flex-direction: column;
 }
@@ -1830,7 +1830,7 @@
   }
 }
 .map-aircraft.is-selected:hover .plane-symbol path {
-  fill: #087fbc;
+  fill: var(--plane);
   stroke: #fff;
 }
 .radar-workspace .maplibregl-ctrl-bottom-right {
@@ -2229,3 +2229,58 @@
   height: 100%;
   border: 0;
 }
+
+.category-legend {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 0;
+  display: grid;
+  gap: 7px;
+  min-width: 170px;
+  max-height: min(320px, 42vh);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+}
+.category-legend span, .flight-kind { display: flex; align-items: center; gap: 8px; }
+.category-legend i, .flight-kind i {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #18243855;
+}
+.flight-kind { margin: 4px 0 9px; color: var(--text-muted); font-size: 12px; }
+.flight-telemetry { padding: 14px 18px; border-top: 1px solid var(--border); }
+.flight-telemetry h3 { margin: 0 0 10px; font-size: .94rem; }
+.flight-telemetry dl {
+  margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px;
+}
+.flight-telemetry dl > div { background: var(--surface-soft); border-radius: 8px; padding: 8px 10px; }
+.flight-telemetry dt { color: var(--text-muted); font-size: 11px; }
+.flight-telemetry dd { margin: 3px 0 0; font-size: 13px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.flight-telemetry p { color: var(--text-muted); font-size: 12px; }
+.route-stops { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.route-stops li { flex: 1 1 85px; border-inline-start: 2px solid var(--accent); padding-inline-start: 8px; }
+.route-stops b, .route-stops span { display: block; }
+.route-stops b { font-size: 19px; line-height: 1.15; }
+.route-stops span { font-size: 11px; overflow-wrap: anywhere; }
+.world-viewer-actions { flex-wrap: wrap; }
+.world-viewer .inspect-airspace { background: var(--accent-soft); }
+
+.radar-map .map-zoom > button:first-child { border-radius: 11px 11px 0 0; }
+.radar-map .map-zoom > button:last-child { border-radius: 0 0 11px 11px; }
+.flight-profile { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border); }
+.flight-profile figcaption { font-size: 12px; font-weight: 650; }
+.flight-profile small { color: var(--text-muted); font: 10px ui-monospace, monospace; }
+.radar-traffic-panel .flight-identity {
+  background: linear-gradient(115deg,#182c48,#1d4260);
+  color: #f3f8ff;
+}
+.radar-traffic-panel .flight-identity h2 { color: #fff; }
+.radar-traffic-panel .flight-identity .overline, .flight-identity .flight-kind { color: #d3e2ef; }
+.radar-traffic-panel .flight-identity .flight-icon { color: #a4d5ff; background: #ffffff13; }
+.radar-traffic-panel .flight-tags > span:not(.badge) { background: #ffffff10; color: #e3f2ff; border-color: #ffffff36; }
+.radar-traffic-panel .traffic-plane { background: var(--surface-soft); }

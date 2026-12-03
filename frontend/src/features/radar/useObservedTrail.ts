@@ -29,7 +29,12 @@ export function useObservedTrail(
       if (last && Date.parse(a.observed_at_utc) < Date.parse(last.at))
         history = [];
       if (!last || last.at !== a.observed_at_utc) {
-        history.push({ lat: a.lat, lon: a.lon, at: a.observed_at_utc });
+        history.push({
+          lat: a.lat,
+          lon: a.lon,
+          at: a.observed_at_utc,
+          altitudeFt: a.altitude_ft,
+        });
         store.current.tracks.set(a.icao24, history.slice(-120));
       }
     }
@@ -49,11 +54,24 @@ export function useObservedTrail(
       history.length &&
       Date.parse(a.observed_at_utc) < Date.parse(history.at(-1)!.at)
     )
-      return [{ lat: a.lat, lon: a.lon, at: a.observed_at_utc }];
+      return [
+        {
+          lat: a.lat,
+          lon: a.lon,
+          at: a.observed_at_utc,
+          altitudeFt: a.altitude_ft,
+        },
+      ];
     return history.at(-1)?.at === a.observed_at_utc
       ? history
-      : [...history, { lat: a.lat, lon: a.lon, at: a.observed_at_utc }].slice(
-          -120,
-        );
+      : [
+          ...history,
+          {
+            lat: a.lat,
+            lon: a.lon,
+            at: a.observed_at_utc,
+            altitudeFt: a.altitude_ft,
+          },
+        ].slice(-120);
   }, [snapshot, selected, context]);
 }

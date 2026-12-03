@@ -83,6 +83,28 @@ export default function AircraftDetails({
         <p role="status">{tx("Loading database reference…")}</p>
       ) : (
         <>
+          {data?.route_reference ? (
+            <div className="route-reference">
+              <strong>{tx("Unverified route reference")}</strong>
+              <ol className="route-stops">
+                {data.route_reference.airports.map((airport, index) => (
+                  <li key={index}>
+                    <b>{airport.iata ?? airport.icao}</b>
+                    <span>{airport.name ?? airport.icao}</span>
+                  </li>
+                ))}
+              </ol>
+              <small>
+                {tx("Database update: ")}
+                {tx(data.route_reference.updated_at ?? "Unknown")}
+                {tx(". Callsign association; not confirmed for this flight.")}
+              </small>
+            </div>
+          ) : (
+            <p className="reference-note">
+              {tx("Verified route / schedule: unavailable.")}
+            </p>
+          )}
           {data?.aircraft ? (
             <dl>
               {Object.entries({
@@ -108,27 +130,11 @@ export default function AircraftDetails({
               )}
             </p>
           )}
-          {data?.route_reference ? (
-            <div className="route-reference">
-              <strong>{tx("Unverified route reference")}</strong>
-              <p>
-                {tx(
-                  data.route_reference.airports
-                    .map((a) => a.iata ?? a.icao)
-                    .join(" → "),
-                )}
-              </p>
-              <small>
-                {tx("Database update: ")}
-                {tx(data.route_reference.updated_at ?? "Unknown")}
-                {tx(". Callsign association; not confirmed for this flight.")}
-              </small>
-            </div>
-          ) : (
-            <p className="reference-note">
-              {tx("Verified route / schedule: unavailable.")}
-            </p>
-          )}
+          <p className="reference-note">
+            {tx(
+              "Scheduled times, gate and ETA are unavailable from this feed.",
+            )}
+          </p>
           <p className="reference-note">
             {tx(
               data?.caveat ??
