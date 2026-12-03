@@ -2192,3 +2192,40 @@
 .recording-controls {
   top: 175px;
 }
+
+
+.world-viewer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  background: var(--surface);
+}
+.world-viewer > header, .world-viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.world-viewer > header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.world-viewer h1 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.world-viewer small {
+  color: var(--text-muted);
+}
+.world-viewer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.world-viewer iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}

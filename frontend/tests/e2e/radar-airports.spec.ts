@@ -274,6 +274,12 @@ for (const offline of [false, true]) {
   test(`world radar opens a public regional query by map click (${offline ? "offline" : "online"} map)`, async ({
     page,
   }) => {
+    await page.route("https://avioadsb.org/embed/map?**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<html><title>World map</title></html>",
+      }),
+    );
     await page.route("https://tiles.openfreemap.org/**", (route) =>
       route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
     );
@@ -289,9 +295,14 @@ for (const offline of [false, true]) {
     await expect(page.getByLabel("Radar region")).toHaveValue("WORLD");
     await expect(page.locator(".aircraft-row")).toHaveCount(42);
     await page.getByRole("button", { name: "Live ADS-B", exact: true }).click();
-    await expect(
-      page.getByRole("link", { name: "Open worldwide live map ↗" }),
-    ).toBeVisible();
+    const viewer = page.getByTitle("AvioADSB world flight tracker");
+    await expect(viewer).toBeVisible();
+    await expect(page).toHaveURL(/\/radar\?scope=world$/);
+    expect(page.context().pages()).toHaveLength(1);
+    await page.getByRole("button", { name: "Back to AeroTwin radar" }).click();
+    await page.getByRole("button", { name: "Worldwide live map" }).click();
+    await expect(viewer).toBeVisible();
+    await page.getByRole("button", { name: "Back to AeroTwin radar" }).click();
     await expect(page.locator(".aircraft-row")).toHaveCount(0);
     await page.getByLabel("Toggle traffic panel").click();
     if (offline)

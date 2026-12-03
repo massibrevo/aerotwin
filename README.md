@@ -48,7 +48,7 @@ Optional **AEROTWIN_HOME** selects a private writable state directory outside th
 
 ## Worldwide radar (source build)
 
-Open `/radar?scope=world` or select **World** in the radar region menu. Demo positions span the world at the fixed synthetic epoch. In **Live ADS-B**, click a location on the map or enter coordinates under **Custom region** to load public observations for that area (1–250 NM). **Open worldwide live map** opens the provider’s public viewer. The number of observed aircraft depends on receiver coverage, especially over oceans.
+Open `/radar?scope=world` or select **World** in the radar region menu. Demo positions span the world at the fixed synthetic epoch. Open `/radar?scope=world&mode=live` for the live view. Without feeder credentials AeroTwin displays the official AvioADSB flight tracker inside the radar. Its map, units and popups are managed by AvioADSB. Select **Back to AeroTwin radar** and click a point or enter coordinates under **Custom region** to use AeroTwin aircraft cards and units with the public ADSB.lol regional feed (1–250 NM). The number of observed aircraft depends on receiver coverage, especially over oceans.
 
 For native simultaneous worldwide observations, set the optional server environment variable `AEROTWIN_ADSB_FEEDER_KEY` to an authorized ADSB.lol feeder key and restart AeroTwin on the authorized network. AeroTwin requests one positioned-aircraft snapshot, caches it for 30 seconds, and keeps the key on the server. Local recording remains regional. Historical datasets and forecasts retain their own geographic coverage. [ADSB.lol world access](https://www.adsb.lol/docs/feeders-only/re-api)
 

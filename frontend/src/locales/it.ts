@@ -4,7 +4,12 @@ export const italian: Record<string, string> = {
   "Choose a region to record.": "Seleziona una zona per registrare.",
   "Select a point to explore its airspace": "Seleziona un punto per esplorare lo spazio aereo",
   "Select a point on the world map for public live coverage.": "Seleziona un punto sul mappamondo per vedere il traffico in diretta nella zona.",
-  "Open worldwide live map ↗": "Apri la mappa mondiale in diretta ↗",
+  "Worldwide live map": "Mappa mondiale in diretta",
+  "World radar": "Radar mondiale",
+  "AvioADSB receiver network": "Rete di ricevitori AvioADSB",
+  "AvioADSB world flight tracker": "Mappa mondiale degli aerei AvioADSB",
+  "Reload world map": "Ricarica la mappa mondiale",
+  "Back to AeroTwin radar": "Torna al radar AeroTwin",
 
   "SYNTHETIC DEMO MODEL": "MODELLO DEMO SINTETICO",
   "BTS IMPORT MODEL": "MODELLO BTS IMPORTATO",

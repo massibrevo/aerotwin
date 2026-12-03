@@ -30,6 +30,7 @@ import {
   Radio,
   Star,
 } from "lucide-react";
+import WorldViewer from "../features/radar/WorldViewer";
 import AircraftPhoto from "../features/radar/AircraftPhoto";
 import RadarMap from "../RadarMap";
 import { presets, worldRegion } from "../presets";
@@ -61,6 +62,7 @@ export default function Radar(p: RadarProps) {
   const [labels, setLabels] = useState(true);
   const [coverage, setCoverage] = useState(true);
   const [recenter, setRecenter] = useState(0);
+  const [worldView, setWorldView] = useState<"native" | "widget">();
   const searchRef = useRef<HTMLInputElement>(null);
   const rows = useMemo(
     () =>
@@ -85,6 +87,9 @@ export default function Radar(p: RadarProps) {
   const region = p.mode === "replay" ? presets[0] : p.region;
   const radius = p.mode === "replay" ? 100 : p.radius;
   const worldwide = region.iata === "WORLD";
+  useEffect(() => {
+    setWorldView(undefined);
+  }, [worldwide, p.mode]);
   const pickArea = (lat: number, lon: number) => {
     p.setRegion({
       iata: "CUSTOM",
@@ -151,6 +156,14 @@ export default function Radar(p: RadarProps) {
     p.setMode(m);
     setFollow(false);
   };
+  if (
+    worldwide &&
+    p.mode === "live" &&
+    (worldView === "widget" ||
+      (worldView === undefined && p.snapshot?.status === "choose_area"))
+  ) {
+    return <WorldViewer onBack={() => setWorldView("native")} />;
+  }
   return (
     <section
       className={`radar-workspace ${expanded ? "radar-expanded" : ""}`}
@@ -371,13 +384,9 @@ export default function Radar(p: RadarProps) {
         />
         {tx(status)}
         {worldwide && p.mode === "live" && (
-          <a
-            href="https://adsb.lol/?lat=15&lon=0&zoom=2"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {tx("Open worldwide live map ↗")}
-          </a>
+          <button type="button" onClick={() => setWorldView("widget")}>
+            {tx("Worldwide live map")}
+          </button>
         )}
         {p.snapshot?.status !== "choose_area" && (
           <>

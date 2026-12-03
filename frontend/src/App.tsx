@@ -87,7 +87,14 @@ export default function App() {
   }>();
   const [recordedSession, setRecordedSession] = useState<RecordedSession>();
   const [replayMs, setReplayMs] = useState(1000);
-  const [mode, setMode] = useState<Mode>("demo");
+  const [mode, setMode] = useState<Mode>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return window.location.pathname === "/radar" &&
+      params.get("scope") === "world" &&
+      params.get("mode") === "live"
+      ? "live"
+      : "demo";
+  });
   const [region, setRegion] = useState<Airport>(() =>
     new URLSearchParams(window.location.search).get("scope") === "world"
       ? worldRegion
@@ -378,7 +385,7 @@ export default function App() {
                           ? "LIVE · REC"
                           : "LIVE"
                         : snapshot?.status === "choose_area"
-                          ? "Choose an area"
+                          ? "World radar"
                           : snapshot || radarError
                             ? "LIVE UNAVAILABLE"
                             : "CONNECTING",
